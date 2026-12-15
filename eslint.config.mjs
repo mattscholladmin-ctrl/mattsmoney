@@ -40,6 +40,8 @@ export default tseslint.config(
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
       "@typescript-eslint/no-explicit-any": "off",
+      // Many older JS files opt out of type checking with @ts-nocheck on purpose.
+      "@typescript-eslint/ban-ts-comment": ["error", { "ts-nocheck": false }],
     },
   },
   // Disable rules that conflict with Prettier formatting.
