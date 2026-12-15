@@ -54,7 +54,7 @@ function GoalProgress({ goal, transactions, spentMap, dormant = false, payPeriod
     try {
       const turningOn = !reserved
       await setGoalReserved(goal.id, turningOn, turningOn ? { pace_since: isoDate() } : {})
-      onChanged && onChanged()
+      onChanged?.()
     } catch {
       /* keep the UI responsive even if the write fails */
     }

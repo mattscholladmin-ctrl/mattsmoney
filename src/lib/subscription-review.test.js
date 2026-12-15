@@ -16,9 +16,9 @@ test('subscription review distinguishes posted renewals, possible price changes 
     {id:'one-off',merchant:'Example Music',txn_date:'2026-11-14',amount:13,note:'payment-review:one-off'},
   ]
   const {rows,due} = subscriptionReview(bills,transactions,'2026-11','2026-11-14','2026-11-19')
-  assert.deepEqual(rows.map(row=>row.bill.id),['music','video','storage'])
-  assert.deepEqual(rows[0].changes.map(change=>change.amount),[12])
+  assert.deepEqual(rows.map((/** @type {any} */ row)=>row.bill.id),['music','video','storage'])
+  assert.deepEqual(rows[0].changes.map((/** @type {any} */ change)=>change.amount),[12])
   assert.equal(rows[0].renewal,undefined)
   assert.equal(rows[1].renewal?.amount,15)
-  assert.deepEqual(due.map(item=>item.originalDate || item.date),['2026-10-17','2026-11-17'])
+  assert.deepEqual(due.map((/** @type {any} */ item)=>item.originalDate || item.date),['2026-10-17','2026-11-17'])
 })

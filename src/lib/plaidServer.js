@@ -46,7 +46,9 @@ export async function rawPlaidBalances(db = adminClient()) {
       try {
         const tx = await client.transactionsGet({ access_token: item.access_token, start_date: start, end_date: today, options: { count: 500 } })
         for (const t of tx.data.transactions) if (t.pending) pendingByAcct[t.account_id] = (pendingByAcct[t.account_id] || 0) + Number(t.amount || 0)
-      } catch {}
+      } catch {
+        // Pending totals are optional; show balances without them.
+      }
       for (const a of acc.data.accounts) out.push({ institution: item.institution_name, name: a.name, mask: a.mask, subtype: a.subtype, available: a.balances.available, current: a.balances.current, balanceUpdated: a.balances.last_updated_datetime || null, pendingSum: Math.round((pendingByAcct[a.account_id] || 0) * 100) / 100 })
     } catch (e) { out.push({ institution: item.institution_name, error: plaidError(e) }) }
   }
@@ -103,7 +105,9 @@ export async function syncItemAccounts(uid, item, db = adminClient()) {
         const fromSnap = byId[a.account_id]
         if (a.balances && a.balances.available == null && fromSnap?.balances?.available != null) a.balances.available = fromSnap.balances.available
       }
-    } catch {}
+    } catch {
+      // Snapshot fallback is best-effort; keep the live balances.
+    }
   }
   let depository = 0, credit = 0
   for (const a of acc.data.accounts) {
@@ -171,7 +175,9 @@ export async function syncItemTransactions(uid, item, db = adminClient()) {
     try {
       const { data: tagged } = await db.from('transactions').select('merchant,income_source').eq('user_id', uid).not('income_source', 'is', null).lt('amount', 0).order('created_at', { ascending: false }).limit(500)
       for (const t of tagged || []) { const key = normalizeMerchant(t.merchant); if (key && !tagByMerchant[key]) tagByMerchant[key] = t.income_source }
-    } catch {}
+    } catch {
+      // Income tags are optional; sync continues without them.
+    }
     const rows = ups.filter((t) => !have.has(t.transaction_id)).map((t) => {
       const merchant = t.merchant_name || t.name || 'Transaction'
       const row = { user_id: uid, txn_date: t.authorized_date || t.date, merchant, amount: t.amount, category: t.personal_finance_category?.primary || (t.category && t.category[0]) || null, source: 'plaid', plaid_transaction_id: t.transaction_id, plaid_item_id: item.item_id, pending: !!t.pending }
