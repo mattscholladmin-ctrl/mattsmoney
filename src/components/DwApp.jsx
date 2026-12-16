@@ -1011,6 +1011,7 @@ function Profile() {
                 </p>
               </div>
               <code>https://mattsmoney.vercel.app/mcp</code>
+              <PhoneWidgetKey />
             </div>
             <GoogleCalendarCard plain />
           </section>
@@ -3069,4 +3070,43 @@ function BankFreshness() {
     {freshness.checkedAt ? new Date(freshness.checkedAt).toLocaleString() : 'No saved balance check.'}
     {' '}<button className="dw-link" disabled={syncing} onClick={()=>load({bank:true,force:true})}>{syncing ? 'Refreshing balances…' : 'Refresh bank balances'}</button>
   </p>;
+}
+
+// Phone widget (Scriptable): copy a key that can only read Safe to Spend and
+// record bill payments, so setup is copy and paste.
+function PhoneWidgetKey() {
+  const [state, setState] = useState({ kind: "idle", msg: "" });
+  async function copyKey() {
+    setState({ kind: "busy", msg: "Getting your key…" });
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+      const res = await fetch("/api/widget-key", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body.key) throw new Error(body.error || `Request failed (${res.status})`);
+      try {
+        await navigator.clipboard.writeText(body.key);
+        setState({ kind: "done", msg: "Copied. Paste it into Scriptable when it asks for your key.", key: body.key });
+      } catch {
+        setState({ kind: "done", msg: "Press and hold the key below to copy it.", key: body.key });
+      }
+    } catch (err) {
+      setState({ kind: "error", msg: err instanceof Error ? err.message : "Could not get the key." });
+    }
+  }
+  return (
+    <div>
+      <b>Phone widget</b>
+      <p>For the Scriptable widget. This key can only show Safe to Spend and mark bills paid.</p>
+      <button className="dw-ctl-btn" type="button" onClick={copyKey} disabled={state.kind === "busy"}>
+        Copy widget key
+      </button>
+      {state.msg && (
+        <p className="dw-mute" role={state.kind === "error" ? "alert" : "status"} style={{ marginTop: 8 }}>
+          {state.msg}
+        </p>
+      )}
+      {state.key && <code style={{ userSelect: "all", wordBreak: "break-all" }}>{state.key}</code>}
+    </div>
+  );
 }

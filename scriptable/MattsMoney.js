@@ -33,7 +33,7 @@ async function getKey(force) {
   if (config.runsInWidget) return null
   const a = new Alert()
   a.title = "Matt's Money key"
-  a.message = "Paste your private key (the same one ChatGPT and Claude use). It's saved only in this phone's secure keychain."
+  a.message = "In the Matt's Money app, open Settings → Connections and tap Copy widget key, then paste it here. It's saved only in this phone's secure keychain."
   a.addSecureTextField("Key", "")
   a.addAction("Save")
   a.addCancelAction("Cancel")

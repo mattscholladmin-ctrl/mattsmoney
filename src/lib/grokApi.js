@@ -14,6 +14,26 @@ import { balancePayment } from './bill-balance.js'
 import { accountSummaries, obligationSchedule, isBillOccurrencePaid, moneyTotals, countsAsSpendable, hasOutstandingBalance, applyBillPayment } from './budget.js'
 import { isoDate } from './format.js'
 
+/** Phone widget key: derived from the private key, so it needs no new setting.
+ * It only reads Safe to Spend and records bill payments (see WIDGET_TOOLS). */
+export function widgetKey() {
+  const secret = process.env.GROK_SECRET
+  if (!secret) return ''
+  return 'mmw_' + crypto.createHmac('sha256', String(secret)).update('phone-widget-v1').digest('base64url')
+}
+
+/** @param {Request} request */
+export function widgetKeyOk(request) {
+  const expected = widgetKey()
+  if (!expected) return false
+  const header = request.headers.get('authorization') || ''
+  const got = header.startsWith('Bearer ') ? header.slice(7) : ''
+  if (!got) return false
+  const a = crypto.createHash('sha256').update(got).digest()
+  const b = crypto.createHash('sha256').update(expected).digest()
+  return crypto.timingSafeEqual(a, b)
+}
+
 /** @param {Request} request */
 export function grokSecretOk(request) {
   const secret = process.env.GROK_SECRET
@@ -57,7 +77,7 @@ function pick(obj, keys) {
 }
 
 /** @param {BudgetDb} db */
-async function uidOf(db) {
+export async function uidOf(db) {
   let query = db.from('settings').select('user_id')
   if (process.env.GROK_OWNER_USER_ID) query = query.eq('user_id', process.env.GROK_OWNER_USER_ID)
   const { data, error } = await query.limit(2)

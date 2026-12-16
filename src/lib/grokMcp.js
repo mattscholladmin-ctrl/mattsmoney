@@ -1,5 +1,5 @@
 // MCP (Custom Grok connector) in front of the Budget door.
-import { grokSecretOk, runGrokAction } from './grokApi.js'
+import { grokSecretOk, widgetKeyOk, runGrokAction } from './grokApi.js'
 
 const str = { type: 'string' }
 const num = { type: 'number' }
@@ -180,6 +180,14 @@ function isOpenCall(payload) {
   })
 }
 
+// The phone widget key may only read the snapshot and record bill payments.
+const WIDGET_TOOLS = new Set(['budget_snapshot', 'pay_bill'])
+/** @param {any} payload */
+function isWidgetCall(payload) {
+  const msgs = Array.isArray(payload) ? payload : [payload]
+  return msgs.every((msg) => msg?.method === 'tools/call' && WIDGET_TOOLS.has(msg?.params?.name))
+}
+
 /** @param {Request} request */
 export async function handleMcpRequest(request) {
   const method = (request.method || 'GET').toUpperCase()
@@ -212,7 +220,7 @@ export async function handleMcpRequest(request) {
         headers: corsHeaders({ 'Content-Type': 'application/json' }),
       })
     }
-    if (!grokSecretOk(request)) {
+    if (!grokSecretOk(request) && !(widgetKeyOk(request) && isWidgetCall(payload))) {
       return new Response(JSON.stringify({ error: 'unauthorized' }), {
         status: 401,
         headers: corsHeaders({ 'Content-Type': 'application/json' }),
