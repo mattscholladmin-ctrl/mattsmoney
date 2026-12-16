@@ -2867,6 +2867,7 @@ export function projectBalance(startBalance, events, bufferFloor = 0) {
 // paid_through forward; money left over goes to the next cycle as a partial.
 // `amount` null = pay the oldest unpaid cycle in full. Returns the bill fields
 // to save plus any leftover beyond everything currently owed.
+/** @param {any} bill @param {any[]} [transactions] @param {string} [today] @param {number|null} [amount] */
 export function applyBillPayment(bill, transactions = [], today = isoDate(), amount = null) {
   const occs = unpaidBills([bill], transactions, today, 0)
     .filter((o) => o.billId === bill.id && !o.outstandingBalance && !o.preStart && (o.originalDate || o.date) <= today)

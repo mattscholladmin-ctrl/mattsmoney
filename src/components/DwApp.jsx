@@ -1003,9 +1003,11 @@ function Profile() {
               <div>
                 <b>Claude</b>
                 <p>
-                  In Claude, open Settings, then Connectors, then Add custom connector. Paste the
-                  same address. Ask it to read the app. It will not change anything until you say
-                  yes.
+                  In Claude, open Settings, then Connectors, then Add custom connector. Name it
+                  Matt’s Money and paste the address below. For sign-in choose API key, paste the
+                  same private access key ChatGPT uses, and send it as the Authorization bearer
+                  header. It then works in every chat and project. Set its tool permissions to ask
+                  before changes. It cannot move money.
                 </p>
               </div>
               <code>https://mattsmoney.vercel.app/mcp</code>

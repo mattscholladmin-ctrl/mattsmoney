@@ -23,7 +23,7 @@ function tool(name, description, properties = {}, required = []) {
   return {
     name,
     description,
-    annotations: { readOnlyHint: name === 'budget_snapshot', destructiveHint: /^(delete_|remove_)/.test(name), idempotentHint: name !== 'set_account_balance' && /^(budget_snapshot|update_|set_|pause_|unpause_)/.test(name), openWorldHint: false },
+    annotations: { readOnlyHint: name === 'budget_snapshot', destructiveHint: /^(delete_|remove_)/.test(name), idempotentHint: name !== 'set_account_balance' && name !== 'pay_bill' && /^(budget_snapshot|update_|set_|pause_|unpause_)/.test(name), openWorldHint: false },
     inputSchema: { type: 'object', properties, required, additionalProperties: false },
   }
 }
@@ -34,7 +34,8 @@ const TOOLS = [
   tool('update_transaction', 'Edit a transaction. Requires id from budget_snapshot.', { id: str, txn_date: str, merchant: str, amount: num, category: str, note: str, account_id: str, goal_id: str, income_source: str }, ['id']),
   tool('delete_transaction', 'Delete a transaction.', { id: str }, ['id']),
   tool('add_bill', 'Add a recurring bill. cadence: monthly, weekly, or biweekly. Biweekly requires start_date as the first payment date.', { name: str, amount: num, category: str, cadence: str, due_day: integer, start_date: str }, ['name', 'amount']),
-  tool('update_bill', 'Edit a bill. Biweekly requires start_date. An outstanding balance must include all six outstanding_* fields together: total owed, included due-date cutoff, oldest due date, balance check date, source note, calculated-estimate flag. It replaces included cycles, never the recurring amount. Use zero when settled. Require owner approval of exact changes.', { id: str, name: str, amount: num, category: str, cadence: str, due_day: integer, active: bool, start_date: str, outstanding_amount: num, outstanding_through: str, outstanding_as_of: str, outstanding_due_date: str, outstanding_note: str, outstanding_estimated: bool }, ['id']),
+  tool('update_bill', 'Edit a bill. smooth turns on "Save each paycheck"; save_checks (1-6, default 2) is how many paychecks before the due date it is saved from. Biweekly requires start_date. An outstanding balance must include all six outstanding_* fields together: total owed, included due-date cutoff, oldest due date, balance check date, source note, calculated-estimate flag. It replaces included cycles, never the recurring amount. Use zero when settled. Require owner approval of exact changes.', { id: str, name: str, amount: num, category: str, cadence: str, due_day: integer, active: bool, start_date: str, smooth: bool, save_checks: integer, outstanding_amount: num, outstanding_through: str, outstanding_as_of: str, outstanding_due_date: str, outstanding_note: str, outstanding_estimated: bool }, ['id']),
+  tool('pay_bill', 'Record a payment on a bill, like Mark paid or Partial in the app. Leave amount out to pay the oldest unpaid cycle in full; with an amount, it clears the oldest unpaid cycles first and carries any extra forward. Not for bills with an outstanding balance (use update_bill). Require owner approval.', { id: str, amount: num }, ['id']),
   tool('delete_bill', 'Delete a bill.', { id: str }, ['id']),
   tool('add_income', 'Add an income source.', { name: str, amount: num, cadence: str, due_day: integer, anchor_date: str, confirmed: bool }, ['name']),
   tool('update_income', 'Edit income. Requires id.', { id: str, name: str, amount: num, cadence: str, due_day: integer, anchor_date: str, confirmed: bool, active: bool }, ['id']),

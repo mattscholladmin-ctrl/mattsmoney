@@ -10,7 +10,7 @@ import { computePaycheckPlan } from './paycheck-plan.js'
 import crypto from 'node:crypto'
 import { adminClient } from './googleServer.js'
 import { refreshLinkedBanks, localToday } from './plaidServer.js'
-import { accountSummaries, obligationSchedule, isBillOccurrencePaid, moneyTotals, countsAsSpendable, hasOutstandingBalance } from './budget.js'
+import { accountSummaries, obligationSchedule, isBillOccurrencePaid, moneyTotals, countsAsSpendable, hasOutstandingBalance, applyBillPayment } from './budget.js'
 import { isoDate } from './format.js'
 
 /** @param {Request} request */
@@ -379,7 +379,27 @@ export async function runGrokAction(body = {}) {
     return { ok: true, data }
   }
   if (action === 'update_bill') {
-    return patch(db, 'recurring_bills', uid, body.id, billFields(pick(body, ['name', 'amount', 'category', 'cadence', 'due_day', 'active', 'start_date', ...OUTSTANDING_KEYS])))
+    const fields = billFields(pick(body, ['name', 'amount', 'category', 'cadence', 'due_day', 'active', 'start_date', 'smooth', 'save_checks', ...OUTSTANDING_KEYS]))
+    // Turning "Save each paycheck" on starts saving from now, same as the app.
+    if (fields.smooth === true) fields.smooth_since = localToday()
+    if (fields.smooth === false) fields.smooth_since = null
+    return patch(db, 'recurring_bills', uid, body.id, fields)
+  }
+  if (action === 'pay_bill') {
+    // Same as Mark paid / Partial in the app: the payment clears the oldest
+    // unpaid cycle first and any extra carries to the next one.
+    if (!body.id) return { ok: false, error: 'need id' }
+    const { data: bill, error } = await db.from('recurring_bills').select('*').eq('id', body.id).eq('user_id', uid).maybeSingle()
+    if (error) return { ok: false, error: error.message }
+    if (!bill) return { ok: false, error: 'bill not found' }
+    if (hasOutstandingBalance(bill, localToday())) return { ok: false, error: 'This bill has an outstanding balance. Update outstanding_amount with update_bill instead.' }
+    const amount = body.amount == null ? null : Number(body.amount)
+    if (amount != null && !(amount > 0)) return { ok: false, error: 'amount must be greater than zero' }
+    const { data: transactions, error: txError } = await fetchUserRows(db, 'transactions', uid, 'txn_date')
+    if (txError) return { ok: false, error: txError.message }
+    const { fields, leftover } = applyBillPayment(bill, transactions, localToday(), amount)
+    const res = await patch(db, 'recurring_bills', uid, body.id, fields)
+    return res.ok ? { ok: true, data: { ...fields, leftover } } : res
   }
   if (action === 'delete_bill') return remove(db, 'recurring_bills', uid, body.id)
 
