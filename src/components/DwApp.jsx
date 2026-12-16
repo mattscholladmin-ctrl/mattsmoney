@@ -228,7 +228,7 @@ export default function DwApp({ data, setData, load, session, demo, syncing, ref
 
   useEffect(() => {
     applyTheme();
-    const fontScale = { s: "1", m: "1.15", l: "1.3", xl: "1.45" };
+    const fontScale = { s: "1.15", m: "1.15", l: "1.3", xl: "1.45" };
     document.documentElement.style.setProperty("--dw-type", fontScale[state.fs] || fontScale.m);
     delete document.documentElement.dataset.fs;
   }, [state]);
