@@ -24,6 +24,7 @@ import {
   goalPaycheckShare,
   goalSpent,
   debtsAsBills,
+  debtPaidThrough,
   smoothedReserve,
   billOccurrences,
 } from './budget.js'
@@ -88,7 +89,7 @@ export function computePaycheckPlan({ data, todayIso, state = {} } = {}) {
     }
     // The regular share prepares for later payments. An actual due payment
     // needs its full remaining amount, counted once rather than plus its share.
-    const asBills = debtsAsBills([{ ...debt, smooth: false }])
+    const asBills = debtsAsBills([{ ...debt, smooth: false, paid_through: debtPaidThrough(debt, d.debtPayments || [], today) }])
     const due = spendableToday(0, { bills: asBills, incomes, transactions, fromIso: today })
     const remaining = Math.max(0, Number(debt.balance || 0))
     const share = Math.min(remaining, Math.max(debtPaycheckShare(debt, ppy), due.billsBeforePay + due.laterShare))

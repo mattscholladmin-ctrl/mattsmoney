@@ -585,7 +585,7 @@ export function debtsAsBills(debts = [], goals = []) {
     if (amount <= 0) continue
     const freq = d.pay_frequency || 'monthly'
     const npd = d.next_payment_date || null
-    const base = { id: `debt-${d.id}`, name: `${d.name} payment`, amount, category: 'Debt', active: true }
+    const base = { id: `debt-${d.id}`, name: `${d.name} payment`, amount, category: 'Debt', active: true, fromDebt: true, ...(d.paid_through ? { paid_through: d.paid_through } : {}) }
     if (freq === 'biweekly') {
       if (!npd) continue
       out.push({ ...base, cadence: 'biweekly', anchor: npd })
@@ -2098,6 +2098,9 @@ export function unpaidBills(bills = [], transactions = [], fromIso = isoDate(), 
 // day after paid_through, or the bill's start date. Capped at ~13 months back.
 const MAX_OWED_LOOKBACK_DAYS = 400
 function trackedFloor(bill, fromIso) {
+  // Debt payments live in their own table, so derived debt bills keep the
+  // latest-cycle-only behavior (paid_through comes from recorded payments).
+  if (bill.fromDebt) return null
   let floor = null
   if (bill.paid_through) floor = isoDate(new Date(parseISO(bill.paid_through).getTime() + DAY_MS))
   if (bill.start_date && (!floor || bill.start_date > floor)) floor = bill.start_date
@@ -2814,4 +2817,21 @@ export function applyBillPayment(bill, transactions = [], today = isoDate(), amo
   if (partial) Object.assign(fields, partial)
   else if (paidThrough) Object.assign(fields, { partial_paid: null, partial_for: null })
   return { fields, leftover: round2(remaining) }
+}
+
+// Latest due date of a debt's regular payment that recorded payments cover
+// (payments within 25 days either side of the due date, summing to the amount).
+export function debtPaidThrough(debt, payments = [], today = isoDate()) {
+  const [b] = debtsAsBills([{ ...debt, smooth: false }])
+  if (!b) return null
+  const from = isoDate(new Date(parseISO(today).getTime() - 400 * DAY_MS))
+  const dues = billOccurrences(b, from, 400).filter((d) => d <= today)
+  const mine = payments.filter((p) => p.debt_id === debt.id && !p.pending && !String(p.note || '').startsWith('catch-up:'))
+  let thru = null
+  for (const due of dues) {
+    const t = parseISO(due).getTime()
+    const sum = mine.filter((p) => Math.abs(parseISO(String(p.paid_on).slice(0, 10)).getTime() - t) <= 25 * DAY_MS).reduce((n, p) => n + Number(p.amount || 0), 0)
+    if (sum >= b.amount - 0.01) thru = due
+  }
+  return thru
 }

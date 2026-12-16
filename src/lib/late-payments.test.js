@@ -76,3 +76,10 @@ test('Mark paid with no amount pays the oldest cycle only', () => {
   const b = bill({ paid_through: '2026-09-28' })
   assert.deepEqual(applyBillPayment(b, [], '2026-12-16').fields, { paid_through: '2026-10-28', partial_paid: null, partial_for: null })
 })
+
+import { debtPaidThrough } from './budget.js'
+test('a recorded loan payment covers that month', () => {
+  const loan = { id: 'L', name: 'Personal Loan', kind: 'loan', min_payment: 750, pay_frequency: 'monthly', next_payment_date: '2026-11-01', start_date: '2026-11-01' }
+  assert.equal(debtPaidThrough(loan, [{ debt_id: 'L', paid_on: '2026-12-09', amount: 750 }], '2026-12-16'), '2026-12-01')
+  assert.equal(debtPaidThrough(loan, [], '2026-12-16'), null)
+})
