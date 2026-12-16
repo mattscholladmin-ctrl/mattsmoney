@@ -83,3 +83,30 @@ test('a recorded loan payment covers that month', () => {
   assert.equal(debtPaidThrough(loan, [{ debt_id: 'L', paid_on: '2026-12-09', amount: 750 }], '2026-12-16'), '2026-12-01')
   assert.equal(debtPaidThrough(loan, [], '2026-12-16'), null)
 })
+
+// "Save each paycheck" bills: half from each of the last 2 paychecks before the due date.
+import { billSavePlan, smoothedReserve as smoothedReserveForRent } from './budget.js'
+test('rent is saved evenly from the 2 SMR paychecks before it is due', () => {
+  const smr = { id: 1, name: 'Summit Mountain Rentals', amount: 1682.48, cadence: 'biweekly', anchor_date: '2026-12-31', active: true }
+  const md = { id: 2, name: 'Mountain Dweller', amount: 299.72, cadence: 'biweekly', anchor_date: '2026-12-24', active: true, confirmed: false }
+  const rent = { id: 'r', name: 'Rent', amount: 1669.95, cadence: 'monthly', due_day: 1, smooth: true, smooth_since: '2026-12-15' }
+  const before = billSavePlan(rent, [smr, md], { dueIso: '2027-01-01', cap: 1669.95, today: '2026-12-16' })
+  assert.deepEqual(before.paydays, ['2026-12-17', '2026-12-31'])
+  assert.equal(Math.round(before.slice * 100) / 100, 834.98)
+  assert.equal(before.held, 0)
+  const after = billSavePlan(rent, [smr, md], { dueIso: '2027-01-01', cap: 1669.95, today: '2026-12-17' })
+  assert.equal(Math.round(after.held * 100) / 100, 834.98)
+  const full = billSavePlan(rent, [smr, md], { dueIso: '2027-01-01', cap: 1669.95, today: '2026-12-31' })
+  assert.equal(full.held, 1669.95)
+  const res = smoothedReserveForRent([rent], [], 26, { today: '2026-12-20', incomeSources: [smr, md] })
+  assert.equal(res.total, 834.98)
+})
+test('paydays before saving was turned on are skipped, and N is adjustable', () => {
+  const smr = { id: 1, name: 'SMR', amount: 1682.48, cadence: 'biweekly', anchor_date: '2026-12-31', active: true }
+  const late = { name: 'Rent', amount: 1669.95, cadence: 'monthly', due_day: 1, smooth: true, smooth_since: '2026-12-20' }
+  const p = billSavePlan(late, [smr], { dueIso: '2027-01-01', cap: 1669.95, today: '2026-12-20' })
+  assert.deepEqual(p.paydays, ['2026-12-31'])
+  assert.equal(p.slice, 1669.95)
+  const three = billSavePlan({ ...late, smooth_since: null, save_checks: 3 }, [smr], { dueIso: '2027-01-01', cap: 1669.95, today: '2026-12-01' })
+  assert.deepEqual(three.paydays, ['2026-12-03', '2026-12-17', '2026-12-31'])
+})

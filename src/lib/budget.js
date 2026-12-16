@@ -955,6 +955,50 @@ const SMOOTH_INTERVAL_DAYS = { weekly: 7, biweekly: 14, monthly: 365 / 12 }
 // hasn't cleared yet — can never inflate Safe-to-spend. Smoothed items are excluded
 // from the lump treatment elsewhere (debtsAsBills skips them; the caller drops smoothed
 // bills), so nothing is double-counted. Goals smooth via their own Active/pace reserve.
+export const DEFAULT_SAVE_CHECKS = 2
+export const MAX_SAVE_CHECKS = 6
+
+/** How many paychecks a "Save each paycheck" bill is split across. */
+export function saveChecksFor(bill) {
+  const n = Number(bill?.save_checks)
+  return Number.isInteger(n) && n >= 1 && n <= MAX_SAVE_CHECKS ? n : DEFAULT_SAVE_CHECKS
+}
+
+// A "Save each paycheck" bill is saved from the last N real paydays on or before
+// its due date (default 2), an even share from each. Only scheduled, confirmed
+// income counts (side income never does). Paydays before smoothing was turned on
+// are skipped, so the remaining checks cover the whole amount. A payday counts as
+// landed once its date passes or its deposit has arrived early.
+export function billSavePlan(bill, sources = [], { dueIso, cap, today = isoDate(), transactions = [] } = {}) {
+  const amount = Number(cap ?? bill?.amount ?? 0)
+  if (!(amount > 0) || !dueIso) return { slice: 0, held: 0, paydays: [], landed: 0, checks: saveChecksFor(bill) }
+  const checks = saveChecksFor(bill)
+  const lookbackDays = (checks + 1) * 32
+  const from = isoDate(new Date(parseISO(dueIso).getTime() - lookbackDays * DAY_MS))
+  const bySource = new Map()
+  for (const src of sources || []) {
+    if (src.active === false || src.confirmed === false) continue
+    for (const d of incomeOccurrences(src, from, lookbackDays)) {
+      if (d > dueIso) continue
+      if (!bySource.has(d)) bySource.set(d, src)
+    }
+  }
+  let paydays = [...bySource.keys()].sort().slice(-checks)
+  if (bill?.smooth_since) paydays = paydays.filter((d) => d >= String(bill.smooth_since).slice(0, 10))
+  if (!paydays.length) return { slice: amount, held: amount, paydays: [], landed: 0, checks }
+  const slice = amount / paydays.length
+  let landed = 0
+  const seen = (transactions || []).filter((t) => String(t.txn_date || '') <= today)
+  for (const d of paydays) {
+    if (d <= today) { landed++; continue }
+    const src = bySource.get(d)
+    const since = isoDate(new Date(parseISO(d).getTime() - (INCOME_EARLY_DAYS + 1) * DAY_MS))
+    if (receivedSince(src, d, since, seen, inferSourceDepositors(src, seen, today))) landed++
+  }
+  const held = landed >= paydays.length ? amount : Math.min(amount, slice * landed)
+  return { slice, held, paydays, landed, checks }
+}
+
 export function smoothedReserve(
   bills = [],
   debts = [],
@@ -991,7 +1035,11 @@ export function smoothedReserve(
     // never backdated to before smoothing was actually turned on, and never
     // stretched earlier than the current billing cycle.
     let target, slice
-    if (nextDue) {
+    if (nextDue && kind === 'bill' && (incomeSources || []).some((s) => s.active !== false && s.confirmed !== false && KNOWN_PAY_CADENCES.has(s.cadence))) {
+      const plan = billSavePlan(item, incomeSources, { dueIso: nextDue, cap, today, transactions })
+      target = plan.held
+      slice = plan.slice
+    } else if (nextDue) {
       const naturalStart = isoDate(new Date(parseISO(nextDue).getTime() - intervalDays * DAY_MS))
       const since = item.smooth_since || naturalStart
       const cycleStart = since > naturalStart ? since : naturalStart

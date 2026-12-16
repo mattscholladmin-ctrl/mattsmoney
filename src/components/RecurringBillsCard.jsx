@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { billFields, billSnapshot } from '../lib/bill-write.js'
 import { money, isoDate } from '../lib/format'
 import { addBill, updateBill, deleteBill } from '../lib/api'
-import { detectRecurring } from '../lib/budget'
+import { detectRecurring, billSavePlan, billOccurrences, saveChecksFor, MAX_SAVE_CHECKS } from '../lib/budget'
 import BillBalanceFields, {initialBalance} from './BillBalanceFields.jsx'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -15,7 +15,7 @@ const scheduleLabel = (b) =>
 // `embedded` drops the card chrome + duplicate heading when this is rendered
 // inside a modal (the Dashboard's bills tile opens it that way), so it doesn't
 // read as a card floating inside another card.
-export default function RecurringBillsCard({ bills = [], transactions = [], ppy = 26, onChanged, embedded = false, board = false }) {
+export default function RecurringBillsCard({ bills = [], transactions = [], incomes = null, ppy = 26, onChanged, embedded = false, board = false }) {
   const [showAdd, setShowAdd] = useState(false)
   const [addingKey, setAddingKey] = useState(null)
   const detectedWrite = useRef(false)
@@ -87,7 +87,7 @@ export default function RecurringBillsCard({ bills = [], transactions = [], ppy 
       ) : (
         <ul className={board ? 'dw-bill-board' : 'divide-y divide-slate-100'}>
           {sorted.map((b) => (
-            <BillRow key={b.id} bill={b} ppy={ppy} onChanged={onChanged} />
+            <BillRow key={b.id} bill={b} ppy={ppy} incomes={incomes} transactions={transactions} onChanged={onChanged} />
           ))}
         </ul>
       )}
@@ -222,11 +222,25 @@ function AddBillForm({ onChanged, onDone }) {
   )
 }
 
-function BillRow({ bill, ppy = 26, onChanged }) {
+function BillRow({ bill, ppy = 26, incomes = null, transactions = [], onChanged }) {
   const [balanceEnabled,setBalanceEnabled]=useState(bill.outstanding_amount != null)
   const [balance,setBalance]=useState(()=>initialBalance(bill))
   const [editing, setEditing] = useState(false)
-  const perPaycheck = ((Number(bill.amount) || 0) * (bill.cadence === 'weekly' ? 52 : bill.cadence === 'biweekly' ? 26 : 12)) / ppy
+  // What a "Save each paycheck" bill really takes from each check: an even share
+  // from the last N paychecks before its next due date (same math as Safe to Spend).
+  const savePlan = useMemo(() => {
+    if (!bill.smooth || !Array.isArray(incomes)) return null
+    const today = isoDate()
+    const dueIso = billOccurrences(bill, today, 400)[0]
+    if (!dueIso) return null
+    const plan = billSavePlan(bill, incomes, { dueIso, cap: Number(bill.amount || 0), today, transactions })
+    return plan.paydays.length ? { ...plan, dueIso } : null
+  }, [bill, incomes, transactions])
+  const perPaycheck = savePlan ? savePlan.slice : ((Number(bill.amount) || 0) * (bill.cadence === 'weekly' ? 52 : bill.cadence === 'biweekly' ? 26 : 12)) / ppy
+  const shortDate = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const smoothLabel = savePlan
+    ? `Saving ${money(perPaycheck)} from each of ${savePlan.paydays.length === 1 ? 'the paycheck' : `the ${savePlan.paydays.length} paychecks`} before ${shortDate(savePlan.dueIso)}`
+    : `Saving ${money(perPaycheck)} from each paycheck`
   const [name, setName] = useState(bill.name)
   const [category, setCategory] = useState(bill.category || 'Bills')
   const [cadence, setCadence] = useState(bill.cadence)
@@ -257,6 +271,9 @@ function BillRow({ bill, ppy = 26, onChanged }) {
     } catch (err) {
       setError(err.message || 'Could not save. Your edit is still here. Try again.')
     } finally { inFlight.current = false; setBusy(false) }
+  }
+  function setSaveChecks(n) {
+    return perform(() => updateBill(bill.id, billFields({ save_checks: n }), billSnapshot(bill)))
   }
   function toggleSmooth() {
     return perform(() => updateBill(bill.id, {smooth: !bill.smooth, smooth_since: !bill.smooth ? isoDate() : null}, billSnapshot(bill)))
@@ -319,8 +336,24 @@ function BillRow({ bill, ppy = 26, onChanged }) {
           className={bill.smooth ? 'on' : ''}
           title="Set aside a share of this out of every paycheck instead of it hitting all at once"
         >
-          {bill.smooth ? `Saving ${money(perPaycheck)} from each paycheck` : 'Save each paycheck'}
+          {bill.smooth ? smoothLabel : 'Save each paycheck'}
         </button>
+        {bill.smooth && 'save_checks' in bill && (
+          <label className="dw-bill-checks">
+            <span>Split across</span>
+            <select
+              value={saveChecksFor(bill)}
+              disabled={busy}
+              aria-label={`Paychecks to save ${bill.name} from`}
+              onChange={(e) => setSaveChecks(Number(e.target.value))}
+            >
+              {Array.from({ length: MAX_SAVE_CHECKS }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>{n === 1 ? '1 paycheck' : `${n} paychecks`}</option>
+              ))}
+            </select>
+            <span>before it's due</span>
+          </label>
+        )}
       </div>
       <div className="dw-bill-side">
         <span className="dw-bill-amt">

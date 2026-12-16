@@ -496,6 +496,12 @@ html[data-dw='1'] .mm-app, html[data-dw='1'] header.mm-chrome, html[data-dw='1']
   color: #d4d4d8; font-size: calc(0.9375rem * var(--dw-type, 1)); font-weight: 650; font-family: inherit; text-align: left;
 }
 .dw-bill-copy button.on { color: #6ee7b7; }
+.dw-bill-checks { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.dw-bill-copy .dw-bill-checks span { display: inline; margin-top: 0; }
+.dw-bill-checks select {
+  background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.16); border-radius: 8px;
+  padding: 4px 8px; font-family: inherit; font-size: calc(0.9375rem * var(--dw-type, 1));
+}
 .dw-bill-side { display: flex; align-items: center; gap: 12px; }
 .dw-bill-row { flex-wrap: wrap; }
 .dw-bill-row .dw-bill-copy { flex: 1 1 200px; }

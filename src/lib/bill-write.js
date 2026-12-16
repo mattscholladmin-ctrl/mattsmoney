@@ -1,7 +1,7 @@
 // Shared validation and optimistic concurrency for app and connector bill edits.
 export const BILL_CONFLICT = 'This bill changed in another session. Your edit was not saved. Reload the latest bill and try again.';
 export const OUTSTANDING_KEYS = ['outstanding_amount','outstanding_through','outstanding_as_of','outstanding_due_date','outstanding_note','outstanding_estimated'];
-const keys = ['name','amount','category','cadence','due_day','smooth','smooth_since','start_date','active','paid_through','partial_paid','partial_for', ...OUTSTANDING_KEYS];
+const keys = ['name','amount','category','cadence','due_day','smooth','smooth_since','start_date','active','paid_through','partial_paid','partial_for','save_checks', ...OUTSTANDING_KEYS];
 /** @param {Record<string,any>} bill */
 export function billSnapshot(bill) {
   return Object.fromEntries(keys.filter(k => k in bill).map(k => [k, bill[k] ?? null]));
@@ -22,6 +22,11 @@ export function billFields(input) {
     out.outstanding_note=String(out.outstanding_note || '').trim();
     if (!out.outstanding_note || out.outstanding_note.length>1500) throw new Error('Describe the balance source in 1–1500 characters.');
     if (typeof out.outstanding_estimated !== 'boolean') throw new Error('Choose confirmed or calculated balance.');
+  }
+  if ('save_checks' in out) {
+    const n = Number(out.save_checks);
+    if (!Number.isInteger(n) || n < 1 || n > 6) throw new Error('Choose between 1 and 6 paychecks.');
+    out.save_checks = n;
   }
   if ('name' in out) {
     out.name = String(out.name || '').trim();

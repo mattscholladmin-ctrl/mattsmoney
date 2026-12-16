@@ -1072,6 +1072,7 @@ function Bills() {
           <RecurringBillsCard
             bills={data.bills || []}
             transactions={data.transactions || []}
+            incomes={data.income || []}
             onChanged={load}
             embedded
           />

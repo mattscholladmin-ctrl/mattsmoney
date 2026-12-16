@@ -21,8 +21,10 @@ test('"Save each paycheck" bills build up a hold before the due date', () => {
   assert.equal(plan(false, '2026-12-18').info.billSaving, 0)
   const early = plan(true, '2026-12-05')
   const later = plan(true, '2026-12-18')
-  assert.ok(early.info.billSaving > 0)
-  assert.ok(later.info.billSaving > early.info.billSaving)
+  // Rent due Jan 1 is saved from the last 2 paychecks before it (Dec 17, Dec 31),
+  // half each. The Dec 3 check isn't one of them, so nothing is held on Dec 5.
+  assert.equal(early.info.billSaving, 0)
+  assert.equal(later.info.billSaving, 831)
   assert.ok(later.info.billSaving < 1662)
   assert.equal(later.safeToSpend, -later.info.billSaving)
 })
