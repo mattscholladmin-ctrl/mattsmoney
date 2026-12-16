@@ -1011,6 +1011,7 @@ function Profile() {
                 </p>
               </div>
               <code>https://mattsmoney.vercel.app/mcp</code>
+              <PhoneWidgetKey kind="claude" />
               <PhoneWidgetKey />
             </div>
             <GoogleCalendarCard plain />
@@ -3074,19 +3075,20 @@ function BankFreshness() {
 
 // Phone widget (Scriptable): copy a key that can only read Safe to Spend and
 // record bill payments, so setup is copy and paste.
-function PhoneWidgetKey() {
+function PhoneWidgetKey({ kind = "widget" }) {
+  const claude = kind === "claude";
   const [state, setState] = useState({ kind: "idle", msg: "" });
   async function copyKey() {
     setState({ kind: "busy", msg: "Getting your key…" });
     try {
       const { data } = await supabase.auth.getSession();
       const token = data?.session?.access_token;
-      const res = await fetch("/widget-key", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      const res = await fetch(claude ? "/widget-key?kind=claude" : "/widget-key", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || !body.key) throw new Error(body.error || `Request failed (${res.status})`);
       try {
         await navigator.clipboard.writeText(body.key);
-        setState({ kind: "done", msg: "Copied. Paste it into Scriptable when it asks for your key.", key: body.key });
+        setState({ kind: "done", msg: claude ? "Copied. Paste it into Claude as the connector key." : "Copied. Paste it into Scriptable when it asks for your key.", key: body.key });
       } catch {
         setState({ kind: "done", msg: "Press and hold the key below to copy it.", key: body.key });
       }
@@ -3096,10 +3098,10 @@ function PhoneWidgetKey() {
   }
   return (
     <div>
-      <b>Phone widget</b>
-      <p>For the Scriptable widget. This key can only show Safe to Spend and mark bills paid.</p>
+      <b>{claude ? "Claude key" : "Phone widget"}</b>
+      <p>{claude ? "The private key for the Claude connector. Keep it to yourself." : "For the Scriptable widget. This key can only show Safe to Spend and mark bills paid."}</p>
       <button className="dw-ctl-btn" type="button" onClick={copyKey} disabled={state.kind === "busy"}>
-        Copy widget key
+        {claude ? "Copy Claude key" : "Copy widget key"}
       </button>
       {state.msg && (
         <p className="dw-mute" role={state.kind === "error" ? "alert" : "status"} style={{ marginTop: 8 }}>

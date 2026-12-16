@@ -38,6 +38,8 @@ export async function handleWidgetKeyRequest(request) {
   let owner
   try { owner = await uidOf(db) } catch (e) { return out(500, { error: e instanceof Error ? e.message : 'failed' }) }
   if (owner !== data.user.id) return out(403, { error: 'Only the account owner can get this key.' })
+  // ?kind=claude returns the full connector key for the Claude connector.
+  if (new URL(request.url).searchParams.get('kind') === 'claude') return out(200, { key: String(process.env.GROK_SECRET) })
   return out(200, { key })
 }
 
