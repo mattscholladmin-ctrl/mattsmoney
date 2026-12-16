@@ -36,7 +36,7 @@ export default function RecurringBillsCard({ bills = [], transactions = [], ppy 
     [transactions, bills, dismissed]
   )
   const sorted = useMemo(
-    () => [...bills].sort((a, b) => Number(b.amount || 0) - Number(a.amount || 0)),
+    () => [...bills].sort((a, b) => Number(a.active === false) - Number(b.active === false) || Number(b.amount || 0) - Number(a.amount || 0)),
     [bills]
   )
 
@@ -261,6 +261,9 @@ function BillRow({ bill, ppy = 26, onChanged }) {
   function toggleSmooth() {
     return perform(() => updateBill(bill.id, {smooth: !bill.smooth, smooth_since: !bill.smooth ? isoDate() : null}, billSnapshot(bill)))
   }
+  function toggleActive() {
+    return perform(() => updateBill(bill.id, {active: bill.active === false}, billSnapshot(bill)))
+  }
   function saveAmount(v) {
     return perform(() => updateBill(bill.id, billFields({amount:v}), base.current))
   }
@@ -300,11 +303,12 @@ function BillRow({ bill, ppy = 26, onChanged }) {
   }
 
   return (
-    <li className="dw-bill-row">
+    <li className={bill.active === false ? 'dw-bill-row dw-bill-off' : 'dw-bill-row'}>
       {error && <p role="alert" className="dw-bill-error">{error} <button type="button" onClick={() => {dirty.current=false; setEditing(false); setError(''); onChanged()}}>Reload latest bill and discard this edit</button></p>}
       <div className="dw-bill-copy">
         <b>{bill.name}</b>
         <span>{scheduleLabel(bill)}</span>
+        {bill.active === false && <span className="dw-bill-off-note">Off · not counted in Safe to Spend</span>}
         {bill.outstanding_amount != null && <span>{money(bill.outstanding_amount)} outstanding · {bill.outstanding_estimated ? 'calculated' : 'confirmed'} as of {bill.outstanding_as_of}</span>}
         <button
           type="button"
@@ -334,6 +338,7 @@ function BillRow({ bill, ppy = 26, onChanged }) {
             <button type="button" disabled={busy} onClick={() => saveAmount(amtDraft)}>Save</button>
           )}
         </span>
+        <button type="button" disabled={busy} onClick={toggleActive} aria-label={`${bill.active === false ? 'Turn on' : 'Turn off'} ${bill.name}`}>{bill.active === false ? 'Turn on' : 'Turn off'}</button>
         <button type="button" disabled={busy} onClick={beginEdit}>Edit</button>
         <button type="button" className="danger" disabled={busy} onClick={remove}>Delete</button>
       </div>

@@ -24,6 +24,8 @@ import {
   goalPaycheckShare,
   goalSpent,
   debtsAsBills,
+  smoothedReserve,
+  billOccurrences,
 } from './budget.js'
 import { isoDate } from './format.js'
 import { catchUpSchedule } from './card-catch-up.js'
@@ -101,6 +103,16 @@ export function computePaycheckPlan({ data, todayIso, state = {} } = {}) {
     earmarked: totalEarmarked(goals, transactions, d.accounts || []),
     goalReserve, everyday: everyday.total, smoothed: debtReserve,
   })
+  // "Save each paycheck" bills (e.g. rent): hold this cycle's accumulated slices
+  // toward the next due date. A bill already due before the next payday is held in
+  // full by the window above, so it is skipped here and never counted twice.
+  const windowEnd = info.nextIncome?.date || isoDate(new Date(Date.parse(today + 'T12:00:00Z') + 31 * 86400000))
+  const windowIds = new Set((info.windowItems || []).map((w) => w.id))
+  const savingBills = bills.filter((b) => b.smooth && !windowIds.has(b.id) && (billOccurrences(b, today, 400)[0] || '') > windowEnd)
+  const billSaving = smoothedReserve(savingBills, [], ppy, { accounts: d.accounts || [], goals, today, incomeSources: incomes, transactions })
+  info.billSaving = billSaving.total
+  info.billSavingItems = billSaving.byItem
+  info.spendable = Math.round((info.spendable - billSaving.total) * 100) / 100
   if (state.spreadBills === false) info.spendable = Math.round((info.spendable + info.laterShare) * 100) / 100
 
   // Next few paydays (all income sources, unreceived occurrences).

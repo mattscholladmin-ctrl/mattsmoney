@@ -1939,6 +1939,7 @@ function Home() {
       amount: Math.max(0, pay.info.floor + pay.info.earmarked + pay.info.tripFunds),
       color: "#64748b",
     },
+    { label: "Saving for later bills", amount: Math.max(0, Number(pay.info.billSaving || 0)), color: "#14b8a6" },
     { label: "Everyday budgets left", amount: Math.max(0, pay.info.everyday), color: "#f97316" },
     {
       label: "Later bill shares",
