@@ -2058,31 +2058,55 @@ export function unpaidBills(bills = [], transactions = [], fromIso = isoDate(), 
   const overdue = []
   const lookbackFrom = isoDate(new Date(parseISO(fromIso).getTime() - OVERDUE_LOOKBACK_DAYS * DAY_MS))
   for (const bill of bills) {
-    if (bill.active === false || dueTodayBillIds.has(bill.id) || preStartIds.has(bill.id)) continue
+    if (bill.active === false || preStartIds.has(bill.id)) continue
     if (hasOutstandingBalance(bill, fromIso)) continue
+    if (!trackedFloor(bill, fromIso) && dueTodayBillIds.has(bill.id)) continue
     if (overdueGoalCovers(bill, goals)) continue
-    const past = billOccurrences(bill, lookbackFrom, OVERDUE_LOOKBACK_DAYS).filter((d) => d < fromIso)
-    const mostRecent = past[past.length - 1]
-    if (!mostRecent) continue
-    if (bill.start_date && mostRecent < bill.start_date) continue
-    if (covered(bill.id, mostRecent)) continue
-    const owed = owedOn(bill, mostRecent)
-    if (owed.amount <= 0.009) continue
-    const occ = {
-      date: mostRecent,
-      cadence: bill.cadence,
-      name: bill.name,
-      amount: owed.amount,
-      fullAmount: owed.fullAmount,
-      partialPaid: owed.partialPaid,
-      category: bill.category || 'Bills',
-      billId: bill.id,
-    }
-    if (!isBillOccurrencePaid(occ, transactions, fromIso, OVERDUE_PAID_WINDOW_DAYS)) {
-      overdue.push({ ...occ, date: fromIso, overdue: true, originalDate: mostRecent })
+    // Once a bill has a known "paid through" or start date, every unpaid cycle
+    // after it stays owed until it's paid — missed payments add up instead of
+    // dropping off after the lookback. Bills with neither keep the old
+    // behavior (most recent cycle only), so years of unconfirmed history
+    // don't suddenly appear as debt.
+    const floor = trackedFloor(bill, fromIso)
+    const past = floor
+      ? billOccurrences(bill, floor, daysBetween(floor, fromIso)).filter((d) => d < fromIso && d >= floor)
+      : billOccurrences(bill, lookbackFrom, OVERDUE_LOOKBACK_DAYS).filter((d) => d < fromIso).slice(-1)
+    for (const due of past) {
+      if (bill.start_date && due < bill.start_date) continue
+      if (covered(bill.id, due)) continue
+      const owed = owedOn(bill, due)
+      if (owed.amount <= 0.009) continue
+      const occ = {
+        date: due,
+        cadence: bill.cadence,
+        name: bill.name,
+        amount: owed.amount,
+        fullAmount: owed.fullAmount,
+        partialPaid: owed.partialPaid,
+        category: bill.category || 'Bills',
+        billId: bill.id,
+      }
+      if (!isBillOccurrencePaid(occ, transactions, fromIso, OVERDUE_PAID_WINDOW_DAYS)) {
+        overdue.push({ ...occ, date: fromIso, overdue: true, originalDate: due })
+      }
     }
   }
   return [...balances, ...preStartHolds, ...overdue, ...forward].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+}
+
+// Earliest date from which unpaid cycles are known to be genuinely owed: the
+// day after paid_through, or the bill's start date. Capped at ~13 months back.
+const MAX_OWED_LOOKBACK_DAYS = 400
+function trackedFloor(bill, fromIso) {
+  let floor = null
+  if (bill.paid_through) floor = isoDate(new Date(parseISO(bill.paid_through).getTime() + DAY_MS))
+  if (bill.start_date && (!floor || bill.start_date > floor)) floor = bill.start_date
+  if (!floor || floor >= fromIso) return null
+  const cap = isoDate(new Date(parseISO(fromIso).getTime() - MAX_OWED_LOOKBACK_DAYS * DAY_MS))
+  return floor < cap ? cap : floor
+}
+function daysBetween(a, b) {
+  return Math.max(0, Math.ceil((parseISO(b) - parseISO(a)) / DAY_MS))
 }
 
 function overdueGoalCovers(bill, goals = []) {
