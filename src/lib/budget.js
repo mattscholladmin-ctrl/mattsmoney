@@ -969,6 +969,27 @@ export function saveChecksFor(bill) {
 // income counts (side income never does). Paydays before smoothing was turned on
 // are skipped, so the remaining checks cover the whole amount. A payday counts as
 // landed once its date passes or its deposit has arrived early.
+// A future payday's deposit that already posted (paychecks often land the night
+// before). It must be close to the paycheck's size — a small transfer from the
+// same place never counts as the paycheck.
+function paycheckArrivedEarly(src, dateIso, transactions, today) {
+  if (!src) return false
+  const amt = Number(src.amount || 0)
+  if (!(amt > 0)) return false
+  const key = String(src.name || '').trim().toLowerCase()
+  const vendors = inferSourceDepositors(src, transactions, today)
+  const from = isoDate(new Date(parseISO(dateIso).getTime() - INCOME_EARLY_DAYS * DAY_MS))
+  return (transactions || []).some((t) => {
+    if (t.pending) return false
+    const a = -Number(t.amount || 0)
+    if (!(a >= amt * 0.5)) return false
+    const d = t.txn_date || ''
+    if (d < from || d > dateIso || d > today) return false
+    const tagged = key && String(t.income_source || '').trim().toLowerCase() === key
+    return tagged || vendors.has(normalizeMerchant(t.merchant))
+  })
+}
+
 export function billSavePlan(bill, sources = [], { dueIso, cap, today = isoDate(), transactions = [] } = {}) {
   const amount = Number(cap ?? bill?.amount ?? 0)
   if (!(amount > 0) || !dueIso) return { slice: 0, held: 0, paydays: [], landed: 0, checks: saveChecksFor(bill) }
@@ -991,9 +1012,7 @@ export function billSavePlan(bill, sources = [], { dueIso, cap, today = isoDate(
   const seen = (transactions || []).filter((t) => String(t.txn_date || '') <= today)
   for (const d of paydays) {
     if (d <= today) { landed++; continue }
-    const src = bySource.get(d)
-    const since = isoDate(new Date(parseISO(d).getTime() - (INCOME_EARLY_DAYS + 1) * DAY_MS))
-    if (receivedSince(src, d, since, seen, inferSourceDepositors(src, seen, today))) landed++
+    if (paycheckArrivedEarly(bySource.get(d), d, seen, today)) landed++
   }
   const held = landed >= paydays.length ? amount : Math.min(amount, slice * landed)
   return { slice, held, paydays, landed, checks }

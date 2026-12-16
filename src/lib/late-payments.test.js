@@ -110,3 +110,15 @@ test('paydays before saving was turned on are skipped, and N is adjustable', () 
   const three = billSavePlan({ ...late, smooth_since: null, save_checks: 3 }, [smr], { dueIso: '2027-01-01', cap: 1669.95, today: '2026-12-01' })
   assert.deepEqual(three.paydays, ['2026-12-03', '2026-12-17', '2026-12-31'])
 })
+test('a small transfer is not mistaken for an early paycheck', () => {
+  const smr = { id: 1, name: 'SMR', amount: 1682.48, cadence: 'biweekly', anchor_date: '2026-12-31', active: true }
+  const rent = { name: 'Rent', amount: 1669.95, cadence: 'monthly', due_day: 1, smooth: true }
+  const txns = [
+    { txn_date: '2026-12-02', merchant: 'SMR Payroll', amount: -1682.48 },
+    { txn_date: '2026-11-18', merchant: 'SMR Payroll', amount: -1682.48 },
+    { txn_date: '2026-12-15', merchant: 'SMR Payroll', amount: -8.73 },
+  ]
+  assert.equal(billSavePlan(rent, [smr], { dueIso: '2027-01-01', cap: 1669.95, today: '2026-12-16', transactions: txns }).held, 0)
+  const early = [...txns, { txn_date: '2026-12-16', merchant: 'SMR Payroll', amount: -1682.48 }]
+  assert.equal(Math.round(billSavePlan(rent, [smr], { dueIso: '2027-01-01', cap: 1669.95, today: '2026-12-16', transactions: early }).held * 100) / 100, 834.98)
+})
