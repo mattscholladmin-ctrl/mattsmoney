@@ -92,6 +92,8 @@ html[data-dw='1'] .dw-app {
     border-right: 1px solid var(--dw-line); padding: 20px 14px; gap: 14px; overflow-y: auto;
   }
   .dw-main { overflow-y: auto; padding: 28px 32px 48px; }
+  /* Keep content readable on wide monitors instead of stretching into big gaps. */
+  .dw-main > * { max-width: 1440px; margin-left: auto; margin-right: auto; }
   .dw-tabs { display: none !important; }
   .dw-phone-only { display: none !important; }
 }
