@@ -31,7 +31,6 @@ import {
   updateIncome,
   deleteIncome,
   markBillPaid,
-  setBillPartial,
   addBill,
   updateBill,
   addGoal,
@@ -53,6 +52,7 @@ import IncomeCard from "./IncomeCard";
 import {
   upcomingIncome,
   unpaidBills,
+  applyBillPayment,
   obligationSchedule,
 } from "../lib/budget";
 import "../dw.css";
@@ -297,13 +297,24 @@ export default function DwApp({ data, setData, load, session, demo, syncing, ref
     } catch(err) { setPaymentError(err.message || 'Could not save payment.'); return false; }
     finally { balancePaymentInFlight.current=false; }
   }
+  // Payments go to the oldest unpaid cycle first; extra carries to the next.
+  async function payTowardBill(bill, amount) {
+    const source = (data.bills || []).find((b) => b.id === bill.id);
+    if (!source) {
+      // Debt-derived or synthetic rows: keep the old single-date behavior.
+      await markBillPaid(bill.id, bill.due || isoDate());
+      return;
+    }
+    const { fields } = applyBillPayment(source, data.transactions || [], isoDate(), amount);
+    if (!Object.keys(fields).length) throw new Error("Nothing is owed on this bill right now.");
+    await updateBill(bill.id, fields, billSnapshot(source));
+  }
   async function markPaid(bill) {
-    const due = bill.due || isoDate();
     setPaymentError("");
     try {
       if (bill.outstandingBalance) {
         return await recordBalancePayment(bill,bill.amount);
-      } else await markBillPaid(bill.id, due);
+      } else await payTowardBill(bill, Number(bill.amount || 0));
       await load();
       return true;
     } catch (err) {
@@ -318,16 +329,13 @@ export default function DwApp({ data, setData, load, session, demo, syncing, ref
     if (bill.outstandingBalance) {
       return await recordBalancePayment(bill,add);
     }
-    const full = Number(bill.fullAmount || bill.amount || 0);
-    const next = Number(bill.partialPaid || 0) + add;
-    if (full > 0 && next >= full - 0.009) {
-      return await markPaid(bill);
-    }
+    setPaymentError("");
     try {
-      await setBillPartial(bill.id, Math.round(next * 100) / 100, bill.due || isoDate());
-      load();
+      await payTowardBill(bill, add);
+      await load();
       return true;
-    } catch {
+    } catch (err) {
+      setPaymentError(err.message || "Could not save the payment.");
       return false;
     }
   }

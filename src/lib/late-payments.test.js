@@ -48,3 +48,31 @@ test('missed regular card payments after a plan all stay owed', () => {
   const regular = s.items.filter((i) => !i.temporary).map((i) => i.originalDate)
   assert.deepEqual(regular, ['2026-10-16', '2026-11-16', '2026-12-16'])
 })
+
+import { applyBillPayment } from './budget.js'
+
+test('a payment goes to the oldest missed cycle first, extra carries forward', () => {
+  const b = bill({ paid_through: '2026-09-28' }) // Oct 28 + Nov 28 owed
+  assert.deepEqual(applyBillPayment(b, [], '2026-12-16', 200).fields, { paid_through: '2026-10-28', partial_paid: 72.7, partial_for: '2026-11-28' })
+})
+
+test('paying the full past due clears every missed cycle', () => {
+  const b = bill({ paid_through: '2026-09-28' })
+  const r = applyBillPayment(b, [], '2026-12-16', 254.6)
+  assert.deepEqual(r.fields, { paid_through: '2026-11-28', partial_paid: null, partial_for: null })
+  assert.equal(r.leftover, 0)
+})
+
+test('half a payment is kept as a partial on that cycle', () => {
+  const b = bill({ paid_through: '2026-10-28' })
+  assert.deepEqual(applyBillPayment(b, [], '2026-12-16', 50).fields, { partial_paid: 50, partial_for: '2026-11-28' })
+  const after = { ...b, partial_paid: 50, partial_for: '2026-11-28' }
+  const owed = unpaidBills([after], [], '2026-12-16', 0).filter((i) => i.overdue)
+  assert.equal(owed[0].amount, 77.3)
+  assert.deepEqual(applyBillPayment(after, [], '2026-12-16', 77.3).fields, { paid_through: '2026-11-28', partial_paid: null, partial_for: null })
+})
+
+test('Mark paid with no amount pays the oldest cycle only', () => {
+  const b = bill({ paid_through: '2026-09-28' })
+  assert.deepEqual(applyBillPayment(b, [], '2026-12-16').fields, { paid_through: '2026-10-28', partial_paid: null, partial_for: null })
+})

@@ -2781,3 +2781,37 @@ export function projectBalance(startBalance, events, bufferFloor = 0) {
     breachZero, // first time it would actually go negative
   }
 }
+
+// Apply a payment to one bill, oldest unpaid cycle first. A full cycle moves
+// paid_through forward; money left over goes to the next cycle as a partial.
+// `amount` null = pay the oldest unpaid cycle in full. Returns the bill fields
+// to save plus any leftover beyond everything currently owed.
+export function applyBillPayment(bill, transactions = [], today = isoDate(), amount = null) {
+  const occs = unpaidBills([bill], transactions, today, 0)
+    .filter((o) => o.billId === bill.id && !o.outstandingBalance && !o.preStart && (o.originalDate || o.date) <= today)
+    .map((o) => ({ due: o.originalDate || o.date, owed: Number(o.amount || 0), partialPaid: Number(o.partialPaid || 0) }))
+    .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))
+  if (!occs.length) {
+    // Nothing overdue: apply to the next upcoming cycle instead.
+    const next = upcomingBills([bill], today, 62).find((o) => o.billId === bill.id && !(bill.paid_through && o.date <= bill.paid_through))
+    if (next) { const o = owedOn(bill, next.date); occs.push({ due: next.date, owed: o.amount, partialPaid: o.partialPaid }) }
+  }
+  let remaining = amount == null ? (occs[0]?.owed || 0) : Math.max(0, Number(amount) || 0)
+  let paidThrough = null
+  let partial = null
+  for (const o of occs) {
+    if (remaining <= 0.009) break
+    if (remaining >= o.owed - 0.009) {
+      paidThrough = o.due
+      remaining = round2(remaining - o.owed)
+    } else {
+      partial = { partial_paid: round2(o.partialPaid + remaining), partial_for: o.due }
+      remaining = 0
+    }
+  }
+  const fields = {}
+  if (paidThrough && (!bill.paid_through || paidThrough > bill.paid_through)) fields.paid_through = paidThrough
+  if (partial) Object.assign(fields, partial)
+  else if (paidThrough) Object.assign(fields, { partial_paid: null, partial_for: null })
+  return { fields, leftover: round2(remaining) }
+}
