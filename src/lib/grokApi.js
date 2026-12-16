@@ -22,6 +22,25 @@ export function widgetKey() {
   return 'mmw_' + crypto.createHmac('sha256', String(secret)).update('phone-widget-v1').digest('base64url')
 }
 
+/** Settings button: hand the signed-in owner the widget key.
+ * @param {Request} request */
+export async function handleWidgetKeyRequest(request) {
+  const out = (/** @type {number} */ status, /** @type {any} */ body) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
+  const header = request.headers.get('authorization') || ''
+  const token = header.startsWith('Bearer ') ? header.slice(7) : ''
+  if (!token) return out(401, { error: 'unauthorized' })
+  const db = adminClient()
+  const { data, error } = await db.auth.getUser(token)
+  if (error || !data?.user) return out(401, { error: 'unauthorized' })
+  const key = widgetKey()
+  if (!key) return out(503, { error: 'The connector key is not set up yet.' })
+  let owner
+  try { owner = await uidOf(db) } catch (e) { return out(500, { error: e instanceof Error ? e.message : 'failed' }) }
+  if (owner !== data.user.id) return out(403, { error: 'Only the account owner can get this key.' })
+  return out(200, { key })
+}
+
 /** @param {Request} request */
 export function widgetKeyOk(request) {
   const expected = widgetKey()

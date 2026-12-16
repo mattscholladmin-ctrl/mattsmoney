@@ -3081,7 +3081,7 @@ function PhoneWidgetKey() {
     try {
       const { data } = await supabase.auth.getSession();
       const token = data?.session?.access_token;
-      const res = await fetch("/api/widget-key", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      const res = await fetch("/widget-key", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || !body.key) throw new Error(body.error || `Request failed (${res.status})`);
       try {
