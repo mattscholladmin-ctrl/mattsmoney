@@ -122,3 +122,15 @@ test('a small transfer is not mistaken for an early paycheck', () => {
   const early = [...txns, { txn_date: '2026-12-16', merchant: 'SMR Payroll', amount: -1682.48 }]
   assert.equal(Math.round(billSavePlan(rent, [smr], { dueIso: '2027-01-01', cap: 1669.95, today: '2026-12-16', transactions: early }).held * 100) / 100, 834.98)
 })
+import { upcomingIncome } from './budget.js'
+test('savings transfers never count as a paycheck that already landed', () => {
+  const smr = { id: 1, name: 'Summit Mountain Rentals', amount: 1682.48, cadence: 'biweekly', anchor_date: '2026-12-31', active: true }
+  const txns = [
+    { txn_date: '2026-12-02', merchant: 'INTANDEM-PAYROLL', amount: -1682.48 },
+    { txn_date: '2026-12-03', merchant: 'From Savings • 4495', amount: -1700 },
+    { txn_date: '2026-12-15', merchant: 'From Savings • 4495', amount: -8.73 },
+  ]
+  assert.equal(upcomingIncome([smr], '2026-12-16', 30, txns)[0].date, '2026-12-17')
+  const landed = [...txns, { txn_date: '2026-12-16', merchant: 'INTANDEM-PAYROLL', amount: -1682.48 }]
+  assert.equal(upcomingIncome([smr], '2026-12-16', 30, landed)[0].date, '2026-12-31')
+})

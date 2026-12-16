@@ -1772,10 +1772,17 @@ export function inferSourceDepositors(source, transactions = [], today = isoDate
     if (Math.abs(-a - amt) > tol) continue
     const d = t.txn_date || ''
     if (!onSchedule(d)) continue
+    // Moving your own money between accounts is never a paycheck, even when the
+    // amount happens to look like one.
+    if (isOwnAccountTransfer(t.merchant)) continue
     const m = normalizeMerchant(t.merchant)
     if (m) set.add(m)
   }
   return set
+}
+
+function isOwnAccountTransfer(merchant) {
+  return /^\s*(from|to)\s+(savings|checking)\b/i.test(String(merchant || ''))
 }
 
 // Flags a landed paycheck whose actual deposit came in meaningfully below the
@@ -1826,9 +1833,13 @@ export function isIncomeOccurrenceReceived(source, dateIso, transactions = [], d
   if (!key && vendors.size === 0) return false
   const from = isoDate(new Date(parseISO(dateIso).getTime() - INCOME_EARLY_DAYS * DAY_MS))
   const to = isoDate(new Date(parseISO(dateIso).getTime() + INCOME_LATE_DAYS * DAY_MS))
+  const amt = Number(src.amount || 0)
   return transactions.some((t) => {
     if (t.pending) return false // provisional deposit — wait until it settles
     if (Number(t.amount || 0) >= 0) return false // deposits are stored amount < 0
+    // A small deposit from the same place (e.g. a few dollars moved from savings)
+    // is never the paycheck itself.
+    if (amt > 0 && -Number(t.amount || 0) < amt * 0.5) return false
     const d = t.txn_date || ''
     if (d < from || d > to) return false
     const tagged = key && String(t.income_source || '').trim().toLowerCase() === key
