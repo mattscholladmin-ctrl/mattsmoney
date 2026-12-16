@@ -10,6 +10,7 @@ import { computePaycheckPlan } from './paycheck-plan.js'
 import crypto from 'node:crypto'
 import { adminClient } from './googleServer.js'
 import { refreshLinkedBanks, localToday } from './plaidServer.js'
+import { balancePayment } from './bill-balance.js'
 import { accountSummaries, obligationSchedule, isBillOccurrencePaid, moneyTotals, countsAsSpendable, hasOutstandingBalance, applyBillPayment } from './budget.js'
 import { isoDate } from './format.js'
 
@@ -184,7 +185,16 @@ async function snapshot(db, uid) {
     spendable_breakdown: { available_cash: plan.start, bills_due: plan.info.billsBeforePay,
       later_bills: savedPreferences.spreadBills === false ? 0 : plan.info.laterShare, goals: plan.info.goalReserve, debts: plan.debtReserve,
       buffer: plan.info.floor, saved_goals: plan.info.earmarked, set_asides: plan.info.setAside,
-      everyday: plan.info.everyday },
+      everyday: plan.info.everyday, bill_saving: /** @type {any} */ (plan.info).billSaving || 0 },
+    next_payday: plan.nextIncome ? { date: plan.nextIncome.date, name: plan.nextIncome.name, amount: Number(plan.nextIncome.amount || 0) } : null,
+    days_left: plan.daysLeft,
+    per_day: plan.perDay == null ? null : Number(plan.perDay.toFixed(2)),
+    before_payday: (plan.info.windowItems || []).map((/** @type {any} */ b) => ({ id: b.id, name: b.name, due: b.due || null, amount: Number(Number(b.amount || 0).toFixed(2)), late: !!b.due && b.due < today })),
+    saving_now: [
+      ...(/** @type {any} */ (plan.info).billSavingItems || []).filter((/** @type {any} */ b) => b.perPaycheck > 0).map((/** @type {any} */ b) => ({ name: b.name, due: b.nextDue || null, amount: b.perPaycheck, kind: 'bill' })),
+      ...(savedPreferences.spreadBills === false ? [] : plan.info.laterItems || []).map((/** @type {any} */ b) => ({ name: b.name, due: b.due || null, amount: Number(Number(b.share || 0).toFixed(2)), kind: 'bill' })),
+      ...plan.planRows.filter((/** @type {any} */ r) => !savedPreferences.planOff?.[r.id]).map((/** @type {any} */ r) => ({ name: r.name, due: null, amount: Number(Number(r.share || 0).toFixed(2)), kind: String(r.kind).toLowerCase() })),
+    ],
     unpriced_costs: unpricedBillCosts(billRows),
     planning_note: 'Uses account-saved planning switches. Unsaved device changes appear after syncing.' + (unpricedBillCosts(billRows).length ? ' Bills marked + tax use base prices; additional tax is not included and estimates are incomplete.' : ''),
     preference_revision: Number(preferences.data?.revision || 0),
@@ -392,9 +402,15 @@ export async function runGrokAction(body = {}) {
     const { data: bill, error } = await db.from('recurring_bills').select('*').eq('id', body.id).eq('user_id', uid).maybeSingle()
     if (error) return { ok: false, error: error.message }
     if (!bill) return { ok: false, error: 'bill not found' }
-    if (hasOutstandingBalance(bill, localToday())) return { ok: false, error: 'This bill has an outstanding balance. Update outstanding_amount with update_bill instead.' }
     const amount = body.amount == null ? null : Number(body.amount)
     if (amount != null && !(amount > 0)) return { ok: false, error: 'amount must be greater than zero' }
+    if (hasOutstandingBalance(bill, localToday()) && Number(bill.outstanding_amount) > 0) {
+      // Same as the app's balance payment: no amount means the full balance owed.
+      let fields
+      try { fields = balancePayment(bill, amount == null ? Number(bill.outstanding_amount) : amount, localToday()) }
+      catch (e) { return { ok: false, error: e instanceof Error ? e.message : 'payment failed' } }
+      return patch(db, 'recurring_bills', uid, body.id, fields)
+    }
     const { data: transactions, error: txError } = await fetchUserRows(db, 'transactions', uid, 'txn_date')
     if (txError) return { ok: false, error: txError.message }
     const { fields, leftover } = applyBillPayment(bill, transactions, localToday(), amount)
