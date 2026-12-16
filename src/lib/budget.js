@@ -1837,9 +1837,9 @@ export function isIncomeOccurrenceReceived(source, dateIso, transactions = [], d
   return transactions.some((t) => {
     if (t.pending) return false // provisional deposit — wait until it settles
     if (Number(t.amount || 0) >= 0) return false // deposits are stored amount < 0
-    // A small deposit from the same place (e.g. a few dollars moved from savings)
-    // is never the paycheck itself.
-    if (amt > 0 && -Number(t.amount || 0) < amt * 0.5) return false
+    // It must be about the paycheck's size (same 5% band used to learn the
+    // payroll depositor) — a small deposit from the same place is never the check.
+    if (amt > 0 && Math.abs(-Number(t.amount || 0) - amt) > Math.max(2, amt * 0.05)) return false
     const d = t.txn_date || ''
     if (d < from || d > to) return false
     const tagged = key && String(t.income_source || '').trim().toLowerCase() === key
