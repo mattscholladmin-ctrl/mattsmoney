@@ -2162,9 +2162,12 @@ function Home() {
             {!priorities.length && !matches.length && <p className="dw-mute">No payments to review in this window.</p>}
             {priorities.map(item=>(
               <div className="dw-stat-row" key={`${item.target}:${item.id}:${item.due}:${!!item.outstandingBalance}`}>
-                <span>{item.name} · {item.outstandingBalance ? 'Overdue balance' : `${item.due<pay.today ? 'Overdue' : 'Due'} ${shortDate(item.due)}`}</span>
+                <span className="dw-due-name">{item.name}
+                  <small className={item.outstandingBalance || item.due<pay.today ? 'dw-due-sub late' : 'dw-due-sub'}>
+                    {item.outstandingBalance ? 'Overdue balance' : `${item.due<pay.today ? 'Overdue' : 'Due'} ${shortDate(item.due)}`} · <button type="button" className="dw-link" onClick={()=>document.getElementById(item.target)?.scrollIntoView({block:"nearest"})}>{item.action}</button>
+                  </small>
+                </span>
                 <b>{moneyFull(item.amount)}</b>
-                <button type="button" className="dw-link" onClick={()=>document.getElementById(item.target)?.scrollIntoView({block:"nearest"})}>{item.action}</button>
               </div>
             ))}
             {matches.length>0 && <div className="dw-stat-row">
@@ -2172,7 +2175,7 @@ function Home() {
               <button type="button" className="dw-link" onClick={()=>document.getElementById("home-payment-matches")?.scrollIntoView({block:"nearest"})}>Review bank payments ({matches.length})</button>
             </div>}
           </section>
-          <section className="dw-card">
+          <section className="dw-card dw-plan-card">
             <div className="dw-row-head">
               <div className="dw-k">This paycheck's spending plan</div>
               {next && pay.daysLeft != null && (

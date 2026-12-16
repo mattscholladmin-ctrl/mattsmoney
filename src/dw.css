@@ -653,3 +653,22 @@ html[data-dw='1'] :is(.dw-app,.dw-modal) .bg-emerald-700 { background: #047857 !
   .dw-bill-amt input { min-width: 0; width: 100%; }
   .dw-bills-income ul, .dw-bill-board { grid-template-columns: minmax(0,1fr); }
 }
+
+/* Phone polish: before-payday rows read name, then date, with the amount on the right. */
+.dw-due-name { color: var(--dw-text); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dw-due-sub { color: var(--dw-mute); font-size: calc(.8125rem * var(--dw-type, 1)); }
+.dw-due-sub.late { color: #fca5a5; }
+.dw-due-sub .dw-link { font-size: inherit; }
+@media (max-width: 1023px) {
+  /* Safe to Spend is the headline: show it first on phones. */
+  .dw-col-stack > .dw-plan-card { order: -1; }
+}
+/* Touch screens: small text buttons get a finger-sized tap area without changing the layout. */
+@media (pointer: coarse) {
+  .dw-link, .dw-card button.danger, .dw-bill-side > button, .dw-text {
+    position: relative;
+  }
+  .dw-link::after, .dw-card button.danger::after, .dw-bill-side > button::after, .dw-text::after {
+    content: ""; position: absolute; inset: -11px -6px;
+  }
+}
