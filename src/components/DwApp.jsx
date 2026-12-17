@@ -2901,15 +2901,15 @@ function Sidebar() {
         <div className="dw-k">Accounts</div>
         <div className="dw-acct">
           <span>Checking</span>
-          <b>{moneyCompact(product.checkingTotal)}</b>
+          <b>{moneyFull(product.checkingTotal)}</b>
         </div>
         <div className="dw-acct">
           <span>Savings</span>
-          <b>{moneyCompact(product.savingsTotal)}</b>
+          <b>{moneyFull(product.savingsTotal)}</b>
         </div>
         <div className="dw-acct">
           <span>Net Cash</span>
-          <b>{moneyCompact(product.netCash)}</b>
+          <b>{moneyFull(product.netCash)}</b>
         </div>
         {product.missingAvailable?.length > 0 && (
           <p className="dw-mute" style={{ margin: "8px 12px 0" }}>
