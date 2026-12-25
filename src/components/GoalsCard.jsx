@@ -47,7 +47,7 @@ function GoalPaceNote({ pace }) {
 function GoalProgress({ goal, transactions, spentMap, dormant = false, payPeriodsPerYear = 26, onOpen, onChanged, accounts = [] }) {
   const reserved = goal.reserved !== false
   // A dated savings goal you can flip Active/Inactive. Inactive hides its
-  // per-paycheck number and sits out of your safe-to-spend.
+  // per-paycheck number and sits out of your Safe to Spend.
   const canToggle = goal.status === 'active' && !!goal.target_date
   async function toggleReserved(e) {
     e.stopPropagation()
@@ -133,7 +133,7 @@ function GoalProgress({ goal, transactions, spentMap, dormant = false, payPeriod
               }`}
               title={
                 reserved
-                  ? 'Saving: money is held from each paycheck and kept out of your safe to spend. Tap to pause.'
+                  ? 'Saving: money is held from each paycheck and kept out of your Safe to Spend. Tap to pause.'
                   : 'Paused: nothing is being held. Tap to start saving again.'
               }
             >
@@ -221,7 +221,7 @@ export default function GoalsCard({ goals, transactions = [], debts = [], accoun
       const per = p.neededPerPaycheck || 0
       const isReserved = g.reserved !== false // reserved by default
       return {
-        // Active goals (reserved) are held out of safe-to-spend; Inactive goals
+        // Active goals (reserved) are held out of Safe to Spend; Inactive goals
         // are shown as a target only, nothing set aside.
         reserved: acc.reserved + (isReserved ? per : 0),
         someday: acc.someday + (isReserved ? 0 : per),
@@ -264,7 +264,7 @@ export default function GoalsCard({ goals, transactions = [], debts = [], accoun
                   </div>
                   <p className="text-xs text-slate-400 mt-0.5">
                     {countingGoals
-                      ? 'held out of your safe to spend'
+                      ? 'held out of your Safe to Spend'
                       : 'paused — turn on the Goals chip to hold it out'}
                   </p>
                 </>

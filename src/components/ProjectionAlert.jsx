@@ -114,7 +114,7 @@ export default function ProjectionAlert({
           {spendableLowest != null && (
             <div className="min-w-0 rounded-lg bg-slate-100 border border-slate-200 px-3 py-2.5">
               <p className="text-[0.75rem] uppercase tracking-wide text-slate-400">
-                Lowest safe to spend
+                Lowest Safe to Spend
               </p>
               <p className={`text-xl font-bold cp-mono truncate ${spendableLowest < 0 ? 'text-red-600' : 'text-slate-800'}`}>
                 {money(spendableLowest)}
@@ -214,7 +214,7 @@ export default function ProjectionAlert({
         {hasBudgets ? (
           <p className="text-xs mt-3 text-slate-400">
             Includes everyday food/gas/pet spending and ignores any unconfirmed
-            income. “Safe to spend” already sets aside your buffer, goals, and
+            income. “Safe to Spend” already sets aside your buffer, goals, and
             trip funds.
           </p>
         ) : (

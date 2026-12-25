@@ -191,7 +191,7 @@ export default function DebtsCard({ debts, goals = [], debtPayments = [], ppy = 
                   )}
                   <p className="mt-1.5 text-xs text-slate-400">
                     {d.active === false
-                      ? 'Inactive — sits out of your bills, forecast, safe to spend, and payoff plan.'
+                      ? 'Inactive — sits out of your bills, forecast, Safe to Spend, and payoff plan.'
                       : d.catch_up_plan
                       ? 'Temporary catch-up schedule; remaining balance continues as a credit card. Confirm the new statement minimum afterward.'
                       : po.done
@@ -217,8 +217,8 @@ export default function DebtsCard({ debts, goals = [], debtPayments = [], ppy = 
                       }`}
                       title={
                         d.active !== false
-                          ? 'Active — counted in your bills, forecast, safe to spend, and payoff plan. Tap to make it Inactive.'
-                          : 'Inactive — sits out of your bills, forecast, safe to spend, and payoff plan. Tap to make it Active.'
+                          ? 'Active — counted in your bills, forecast, Safe to Spend, and payoff plan. Tap to make it Inactive.'
+                          : 'Inactive — sits out of your bills, forecast, Safe to Spend, and payoff plan. Tap to make it Active.'
                       }
                     >
                       {d.active !== false ? '● Active' : '○ Inactive'}
@@ -688,7 +688,7 @@ function ManageDebtsModal({ debts, focusId = null, onClose, onChanged }) {
         )}
         <p className="text-xs text-slate-400">
           Your payment (and how often) is treated as a bill — it lowers your
-          safe-to-spend and shows up in your projection. Add the original amount to
+          Safe to Spend and shows up in your projection. Add the original amount to
           see a “paid back” progress bar. Started in the past? Enter the original
           amount + start date and I’ll calculate today’s balance for you.
         </p>

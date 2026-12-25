@@ -98,7 +98,7 @@ html[data-dw='1'] .dw-app {
   .dw-phone-only { display: none !important; }
 }
 @media (max-width: 1023px) {
-  .dw-main { padding: 0 16px 110px; }
+  .dw-main { padding: 16px 16px 110px; }
   .dw-desk-only { display: none !important; }
 }
 
@@ -602,9 +602,9 @@ html[data-dw='1'] .dw-flat button:not(.bg-emerald-700):not(.text-emerald-700):no
 .dw-plan-nums { container-type: inline-size; }
 .dw-plan-nums .dw-big-n { font-size: calc(2.125rem * var(--dw-type, 1)); white-space: nowrap; overflow-wrap: normal; }
 @media (max-width: 1023px) {
-  .dw-tabs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: visible; padding: 6px 2px; left: 6px; right: 6px; bottom: max(6px, env(safe-area-inset-bottom)); }
-  .dw-tabs button { min-width: 0; padding: 6px 0; font-size: clamp(9px, 2.45vw, calc(.65625rem * var(--dw-type, 1))); }
-  .dw-tabs button svg { width: 19px; height: 19px; }
+  .dw-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; padding: 6px 2px; left: 6px; right: 6px; bottom: max(6px, env(safe-area-inset-bottom)); }
+  .dw-tabs button { min-width: 0; padding: 6px 0; font-size: calc(.75rem * var(--dw-type, 1)); }
+  .dw-tabs button svg { width: 22px; height: 22px; }
   .dw-main { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
 }
 
@@ -672,3 +672,24 @@ html[data-dw='1'] :is(.dw-app,.dw-modal) .bg-emerald-700 { background: #047857 !
     content: ""; position: absolute; inset: -11px -6px;
   }
 }
+
+/* One short Home, and pages grouped under four tabs. */
+.dw-home { max-width: 720px; margin-inline: auto; display: flex; flex-direction: column; gap: 20px; }
+.dw-home h1.dw-k { margin: 0; }
+.dw-home-until { margin: 6px 0 0; }
+.dw-due-side { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+.dw-home .dw-stat-row { flex-wrap: nowrap; align-items: flex-start; }
+.dw-need { padding: 12px 0; border-top: 1px solid var(--dw-line); }
+.dw-need p { margin: 0 0 8px; }
+.dw-need .dw-bill-actions { display: flex; flex-wrap: wrap; gap: 18px; }
+.dw-fresh { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 12px; }
+.dw-fresh p { margin: 0; }
+.dw-subtabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; }
+.dw-subtabs button {
+  border: 1px solid var(--dw-line); background: var(--dw-card); color: var(--dw-mute); border-radius: 999px;
+  min-height: 40px; padding: 8px 11px; font: 600 calc(.75rem * var(--dw-type, 1)) var(--dw-font); cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+}
+.dw-subtabs button.on { background: var(--dw-text); color: #111; border-color: transparent; }
+.dw-extra-dues { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.dw-home-more { background: var(--dw-card); border: 1px solid var(--dw-line); border-radius: 16px; padding: 14px 18px; }
+.dw-home-more .dw-card { border: 0; padding: 14px 0 0; background: none; }

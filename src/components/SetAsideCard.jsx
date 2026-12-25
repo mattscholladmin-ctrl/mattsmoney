@@ -5,9 +5,9 @@ import { totalSetAside } from '../lib/budget'
 import { addSetAside, removeSetAside } from '../lib/api'
 
 // "Money set aside" — cash you already have but need to hold out of your
-// "safe to spend" for a known near-term expense (a vet visit, registration).
+// "Safe to Spend" for a known near-term expense (a vet visit, registration).
 // It's not a savings goal and not a debt: just a labeled hold. Each active hold
-// lowers safe-to-spend by its amount until you tap Done.
+// lowers Safe to Spend by its amount until you tap Done.
 export default function SetAsideCard({ setAsides = [], onChanged }) {
   const [adding, setAdding] = useState(false)
   const [amount, setAmount] = useState('')
@@ -62,7 +62,7 @@ export default function SetAsideCard({ setAsides = [], onChanged }) {
       </div>
       <p className="text-sm text-slate-500">
         Cash you already have but need to keep for something specific — held out of
-        your “safe to spend” until you clear it. Not a savings goal.
+        your “Safe to Spend” until you clear it. Not a savings goal.
       </p>
 
       {setAsides.length === 0 ? (
@@ -84,7 +84,7 @@ export default function SetAsideCard({ setAsides = [], onChanged }) {
                 onClick={() => remove(s.id)}
                 disabled={busy}
                 className="text-sm text-slate-600 border border-slate-300 rounded-lg px-3 py-1.5 disabled:opacity-60"
-                title="Spent it, or no longer need to hold it — frees it back into safe to spend"
+                title="Spent it, or no longer need to hold it — frees it back into Safe to Spend"
               >
                 Done
               </button>

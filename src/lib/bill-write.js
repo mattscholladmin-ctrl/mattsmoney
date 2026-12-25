@@ -1,7 +1,11 @@
 // Shared validation and optimistic concurrency for app and connector bill edits.
 export const BILL_CONFLICT = 'This bill changed in another session. Your edit was not saved. Reload the latest bill and try again.';
 export const OUTSTANDING_KEYS = ['outstanding_amount','outstanding_through','outstanding_as_of','outstanding_due_date','outstanding_note','outstanding_estimated'];
-const keys = ['name','amount','category','cadence','due_day','smooth','smooth_since','start_date','active','paid_through','partial_paid','partial_for','save_checks', ...OUTSTANDING_KEYS];
+const keys = ['name','amount','category','cadence','due_day','smooth','smooth_since','start_date','active','paid_through','partial_paid','partial_for','save_checks','end_date','extra_dues', ...OUTSTANDING_KEYS];
+/** @param {any} s */
+const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && Number.isFinite(Date.parse(s + 'T12:00:00Z')) && new Date(s + 'T12:00:00Z').toISOString().slice(0, 10) === s;
+/** @param {any} v */
+const comparable = v => v != null && typeof v === 'object' ? JSON.stringify(v) : v ?? null;
 /** @param {Record<string,any>} bill */
 export function billSnapshot(bill) {
   return Object.fromEntries(keys.filter(k => k in bill).map(k => [k, bill[k] ?? null]));
@@ -28,6 +32,20 @@ export function billFields(input) {
     if (!Number.isInteger(n) || n < 1 || n > 6) throw new Error('Choose between 1 and 6 paychecks.');
     out.save_checks = n;
   }
+  if ('end_date' in out) {
+    out.end_date = out.end_date || null;
+    if (out.end_date && !isDate(out.end_date)) throw new Error('Choose a valid end date.');
+  }
+  if ('extra_dues' in out) {
+    if (out.extra_dues != null && !Array.isArray(out.extra_dues)) throw new Error('Check the extra due dates.');
+    const list = (out.extra_dues || []).map((/** @type {any} */ x) => {
+      const amount = Number(x?.amount);
+      if (!isDate(x?.due) || !(amount > 0) || Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001) throw new Error('Each extra due date needs a date and an amount.');
+      return { id: String(x.id || crypto.randomUUID().slice(0, 8)), due: x.due, amount: Math.round(amount * 100) / 100, note: String(x.note || '').trim().slice(0, 200) };
+    });
+    if (list.length > 24) throw new Error('Keep it to 24 extra due dates.');
+    out.extra_dues = list.length ? list : null;
+  }
   if ('name' in out) {
     out.name = String(out.name || '').trim();
     if (!out.name) throw new Error('Enter a bill name.');
@@ -51,11 +69,11 @@ export function billFields(input) {
 export function expectBill(query, expected) {
   for (const [key, value] of Object.entries(expected || {})) {
     if (!keys.includes(key)) throw new Error('Invalid bill comparison.');
-    query = value == null ? query.is(key, null) : query.eq(key, value);
+    query = value == null ? query.is(key, null) : query.eq(key, comparable(value));
   }
   return query;
 }
 /** @param {Record<string,any>|null|undefined} bill @param {Record<string,any>|undefined} expected */
 export function checkBillSnapshot(bill, expected) {
-  if (!bill || Object.entries(expected || {}).some(([key,value]) => (bill[key] ?? null) !== (value ?? null))) throw new Error(BILL_CONFLICT);
+  if (!bill || Object.entries(expected || {}).some(([key,value]) => comparable(bill[key]) !== comparable(value))) throw new Error(BILL_CONFLICT);
 }

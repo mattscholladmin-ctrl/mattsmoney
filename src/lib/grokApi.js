@@ -11,7 +11,8 @@ import crypto from 'node:crypto'
 import { adminClient } from './googleServer.js'
 import { refreshLinkedBanks, localToday } from './plaidServer.js'
 import { balancePayment } from './bill-balance.js'
-import { accountSummaries, obligationSchedule, isBillOccurrencePaid, moneyTotals, countsAsSpendable, hasOutstandingBalance, applyBillPayment } from './budget.js'
+import { accountSummaries, obligationSchedule, isBillOccurrencePaid, moneyTotals, countsAsSpendable, hasOutstandingBalance, applyBillPayment, extraDues } from './budget.js'
+import { allocatePayment, owedItems } from './auto-match.js'
 import { isoDate } from './format.js'
 
 /** Phone widget key: derived from the private key, so it needs no new setting.
@@ -303,6 +304,8 @@ async function snapshot(db, uid) {
         category: b.category,
         active: b.active !== false,
         start_date: b.start_date || null,
+        end_date: b.end_date || null,
+        extra_dues: b.extra_dues || [],
         ...Object.fromEntries(OUTSTANDING_KEYS.map(k=>[k,b[k] ?? null])),
         next_due: balanceDue || sched.next_due,
         status: balanceDue ? (balanceDue<today ? 'late' : 'due') : paid ? 'paid' : sched.status,
@@ -430,7 +433,7 @@ export async function runGrokAction(body = {}) {
     return { ok: true, data }
   }
   if (action === 'update_bill') {
-    const fields = billFields(pick(body, ['name', 'amount', 'category', 'cadence', 'due_day', 'active', 'start_date', 'smooth', 'save_checks', ...OUTSTANDING_KEYS]))
+    const fields = billFields(pick(body, ['name', 'amount', 'category', 'cadence', 'due_day', 'active', 'start_date', 'smooth', 'save_checks', 'end_date', 'extra_dues', ...OUTSTANDING_KEYS]))
     // Turning "Save each paycheck" on starts saving from now, same as the app.
     if (fields.smooth === true) fields.smooth_since = localToday()
     if (fields.smooth === false) fields.smooth_since = null
@@ -454,7 +457,16 @@ export async function runGrokAction(body = {}) {
     }
     const { data: transactions, error: txError } = await fetchUserRows(db, 'transactions', uid, 'txn_date')
     if (txError) return { ok: false, error: txError.message }
-    const { fields, leftover } = applyBillPayment(bill, transactions, localToday(), amount)
+    /** @type {{fields: Record<string, any>, leftover: number}} */
+    let { fields, leftover } = applyBillPayment(bill, transactions, localToday(), amount)
+    // A bill with one-off due dates is paid in due-date order across all of them.
+    if (extraDues(bill).length) {
+      const items = owedItems(bill, transactions, localToday(), 62)
+      const next = items.length ? items[0].owed / 100 : 0
+      const paid = allocatePayment(bill, amount == null ? items.slice(0, 1) : items, amount ?? next, localToday())
+      fields = paid.fields
+      leftover = paid.leftover
+    }
     const res = await patch(db, 'recurring_bills', uid, body.id, fields)
     return res.ok ? { ok: true, data: { ...fields, leftover } } : res
   }

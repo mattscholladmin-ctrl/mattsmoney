@@ -108,7 +108,7 @@ export function computePaycheckPlan({ data, todayIso, state = {} } = {}) {
   // toward the next due date. A bill already due before the next payday is held in
   // full by the window above, so it is skipped here and never counted twice.
   const windowEnd = info.nextIncome?.date || isoDate(new Date(Date.parse(today + 'T12:00:00Z') + 31 * 86400000))
-  const windowIds = new Set((info.windowItems || []).map((w) => w.id))
+  const windowIds = new Set((info.windowItems || []).filter((w) => !w.extraDue && !w.outstandingBalance).map((w) => w.id))
   const savingBills = bills.filter((b) => b.smooth && !windowIds.has(b.id) && (billOccurrences(b, today, 400)[0] || '') > windowEnd)
   const billSaving = smoothedReserve(savingBills, [], ppy, { accounts: d.accounts || [], goals, today, incomeSources: incomes, transactions })
   info.billSaving = billSaving.total

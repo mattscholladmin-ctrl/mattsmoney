@@ -76,7 +76,7 @@ export default function RecurringBillsCard({ bills = [], transactions = [], inco
       </div>
       <p className="text-xs text-slate-400 mb-3">
         Every bill you track — edit the amount, change the schedule, or delete. These are what reduce
-        your Safe to spend.
+        your Safe to Spend.
       </p>
 
       {hubError && <p role="alert" className="text-sm text-red-600">{hubError}</p>}
@@ -246,6 +246,8 @@ function BillRow({ bill, ppy = 26, incomes = null, transactions = [], onChanged 
   const [cadence, setCadence] = useState(bill.cadence)
   const [dueDay, setDueDay] = useState(String(bill.due_day))
   const [startDate, setStartDate] = useState(bill.start_date || '')
+  const [endDate, setEndDate] = useState(bill.end_date || '')
+  const [dues, setDues] = useState(() => bill.extra_dues || [])
   const [busy, setBusy] = useState(false)
   const [amtDraft, setAmtDraft] = useState(String(bill.amount))
 
@@ -286,13 +288,13 @@ function BillRow({ bill, ppy = 26, incomes = null, transactions = [], onChanged 
   }
   function saveEdit(e) {
     e.preventDefault()
-    return perform(() => updateBill(bill.id, {name:name.trim(), category:category.trim() || 'Bills', cadence, due_day:Number(dueDay), start_date:startDate || null, ...(balanceEnabled ? balance : {})}, base.current), () => setEditing(false))
+    return perform(() => updateBill(bill.id, {name:name.trim(), category:category.trim() || 'Bills', cadence, due_day:Number(dueDay), start_date:startDate || null, ...('end_date' in bill ? {end_date:endDate || null, extra_dues:dues} : {}), ...(balanceEnabled ? balance : {})}, base.current), () => setEditing(false))
   }
   function remove() {
     if (!window.confirm(`Delete ${bill.name}? This removes the tracked bill.`)) return
     return perform(() => deleteBill(bill.id, billSnapshot(bill)))
   }
-  function beginEdit() { base.current=billSnapshot(bill); setName(bill.name);setCategory(bill.category || 'Bills');setCadence(bill.cadence);setDueDay(String(bill.due_day));setStartDate(bill.start_date || '');setBalance(initialBalance(bill));setBalanceEnabled(bill.outstanding_amount!=null);setError(''); setEditing(true) }
+  function beginEdit() { base.current=billSnapshot(bill); setName(bill.name);setCategory(bill.category || 'Bills');setCadence(bill.cadence);setDueDay(String(bill.due_day));setStartDate(bill.start_date || '');setEndDate(bill.end_date || '');setDues(bill.extra_dues || []);setBalance(initialBalance(bill));setBalanceEnabled(bill.outstanding_amount!=null);setError(''); setEditing(true) }
   function cancelEdit() { dirty.current=false; setError(''); setEditing(false) }
 
   if (editing) {
@@ -306,6 +308,22 @@ function BillRow({ bill, ppy = 26, incomes = null, transactions = [], onChanged 
           <label className="block"><input type="checkbox" checked={balanceEnabled} disabled={bill.outstanding_amount != null} onChange={e=>setBalanceEnabled(e.target.checked)}/> Track an outstanding balance separately</label>
           {balanceEnabled && <BillBalanceFields value={balance} onChange={setBalance}/>}
           <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base" title="First due date" aria-label="First due date" required={cadence === 'biweekly'} />
+          {'end_date' in bill && <>
+            <label className="block text-sm">Ends on, if canceled
+              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base" />
+            </label>
+            <fieldset className="dw-extra-dues">
+              <legend className="text-sm">Extra due dates, on top of the schedule</legend>
+              {dues.map((d, i) => (
+                <div key={d.id || i} className="flex gap-2">
+                  <input type="date" aria-label={`Extra due date ${i + 1}`} required value={d.due} onChange={(e) => setDues(dues.map((x, n) => (n === i ? { ...x, due: e.target.value } : x)))} className={inputCls} />
+                  <input type="number" step="0.01" min="0.01" inputMode="decimal" placeholder="Amount" aria-label={`Extra amount ${i + 1}`} required value={d.amount} onChange={(e) => setDues(dues.map((x, n) => (n === i ? { ...x, amount: e.target.value } : x)))} className={inputCls} />
+                  <button type="button" aria-label={`Remove extra due date ${i + 1}`} onClick={() => setDues(dues.filter((_, n) => n !== i))}>✕</button>
+                </div>
+              ))}
+              <button type="button" className="dw-link" onClick={() => setDues([...dues, { id: crypto.randomUUID().slice(0, 8), due: '', amount: '' }])}>+ Add a due date</button>
+            </fieldset>
+          </>}
           <div className="flex gap-2">
             <button type="submit" disabled={busy} className="flex-1 bg-emerald-700 text-white font-semibold rounded-lg px-4 py-2">
               {busy ? 'Saving…' : 'Save'}
@@ -326,6 +344,8 @@ function BillRow({ bill, ppy = 26, incomes = null, transactions = [], onChanged 
         <b>{bill.name}</b>
         <span>{scheduleLabel(bill)}</span>
         {bill.active === false && <span className="dw-bill-off-note">Off · not counted in Safe to Spend</span>}
+        {bill.end_date && <span>{bill.end_date < isoDate() ? 'Ended' : 'Ends'} {shortDate(bill.end_date)}</span>}
+        {(bill.extra_dues || []).map((d) => <span key={d.id}>{money(d.amount)} also due {shortDate(d.due)}</span>)}
         {bill.outstanding_amount != null && <span>{money(bill.outstanding_amount)} outstanding · {bill.outstanding_estimated ? 'calculated' : 'confirmed'} as of {bill.outstanding_as_of}</span>}
         <button
           type="button"

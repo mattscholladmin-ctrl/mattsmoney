@@ -124,10 +124,11 @@ export function cashReversal(txn, accounts = [], balances = []) {
 //   totalDebt     = active debts combined
 //   netWorth      = totalCash − totalDebt
 // Whether an account counts toward "safe to spend". Driven by an explicit
-// per-account toggle (include_in_spendable); if that's never been set, fall
-// back to the old behavior (spending counts, savings doesn't).
+// per-account toggle (include_in_spendable); if that's never been set, checking
+// and savings both count: they are one pot of money. Switch an account off in
+// Settings to keep it out.
 export function countsAsSpendable(a) {
-  return a.include_in_spendable ?? (a.kind === 'spending')
+  return a.include_in_spendable ?? (a.kind === 'spending' || a.kind === 'savings')
 }
 
 // Money you're deliberately holding OUT of "safe to spend" for a known near-term
@@ -722,9 +723,9 @@ export function normalizeMerchant(m) {
 // "Costco Gas" is fuel, and Dining before Groceries so a "market" cafe reads as
 // eating out only via its own words.
 const KEYWORD_CATEGORY = [
-  ['Gas', ['shell', 'chevron', 'exxon', 'conoco', 'phillips', 'sinclair', 'maverik', 'holiday', 'fuel', 'gas', 'bp', 'texaco', 'marathon', 'circle k', 'valero', 'arco', 'sunoco', 'speedway', 'loaf n jug']],
+  ['Gas', ['shell', 'chevron', 'exxon', 'conoco', 'phillips', 'sinclair', 'maverik', 'holiday', 'fuel', 'gas', 'bp', 'texaco', 'marathon', 'circle k', 'valero', 'arco', 'sunoco', 'speedway', 'loaf n jug', 'stop n save', 'grab go']],
   ['Dining', ['mcdonald', 'starbucks', 'taco', 'chipotle', 'subway', 'pizza', 'burger', 'wendy', 'dunkin', 'cafe', 'coffee', 'restaurant', 'grill', 'diner', 'deli', 'brewing', 'sonic', 'kfc', 'panera', 'sushi', 'bbq', 'bakery']],
-  ['Groceries', ['market', 'grocery', 'grocer', 'safeway', 'kroger', 'king soopers', 'city market', 'walmart', 'target', 'trader joe', 'whole foods', 'aldi', 'costco', 'sams club', 'natural grocers', 'sprouts', 'lagrees', 'stop n save']],
+  ['Groceries', ['market', 'grocery', 'grocer', 'safeway', 'kroger', 'king soopers', 'city market', 'walmart', 'target', 'trader joe', 'whole foods', 'aldi', 'costco', 'sams club', 'natural grocers', 'sprouts', 'lagrees']],
   ['Pet', ['petsmart', 'petco', 'chewy', 'vet', 'veterin']],
   ['Subscriptions', ['netflix', 'spotify', 'hulu', 'disney', 'youtube', 'adobe', 'dropbox', 'patreon', 'squarespace', 'icloud', 'hbo', 'paramount', 'audible']],
   ['Utilities', ['verizon', 'comcast', 'xfinity', 'centurylink', 'utility', 'electric', 'internet']],
@@ -1631,6 +1632,11 @@ export function netWorthSeries(accounts = [], balanceEntries = [], debts = []) {
 
 // All occurrences of one recurring bill within [fromIso, fromIso + horizonDays].
 export function billOccurrences(bill, fromIso, horizonDays) {
+  const dates = scheduledDates(bill, fromIso, horizonDays)
+  // A canceled subscription keeps its charges up to and including its end date.
+  return bill.end_date ? dates.filter((d) => d <= bill.end_date) : dates
+}
+function scheduledDates(bill, fromIso, horizonDays) {
   const from = parseISO(fromIso)
   const end = new Date(from.getTime() + horizonDays * DAY_MS)
   const out = []
@@ -2003,7 +2009,7 @@ const PAID_WINDOW_DAYS = 5
 export function isBillOccurrencePaid(occ, transactions = [], todayIso = isoDate(), windowDays = PAID_WINDOW_DAYS) {
   // A statement balance already includes prior payments; it needs an explicit
   // reconciliation, never a guessed payment or an old paid-through marker.
-  if (occ.outstandingBalance) return false
+  if (occ.outstandingBalance || occ.extraDue) return false
   const billId = occ.billId || occ.id
   const due = occ.originalDate || occ.date
   if (occ.paid_through && due <= occ.paid_through) return true
@@ -2169,7 +2175,26 @@ export function unpaidBills(bills = [], transactions = [], fromIso = isoDate(), 
       }
     }
   }
-  return [...balances, ...preStartHolds, ...overdue, ...forward].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+  const extras = bills.filter((b) => b.active !== false).flatMap((b) => extraDueItems(b, fromIso, horizonDays))
+  return [...balances, ...preStartHolds, ...overdue, ...extras, ...forward].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+}
+
+// One-off amounts owed on a bill on top of its regular schedule, each with its
+// own due date (e.g. a payment arrangement). Shape: [{ id, due, amount, note }].
+/** @param {any} bill @returns {{id:string,due:string,amount:number,note?:string}[]} */
+export function extraDues(bill) {
+  return (Array.isArray(bill?.extra_dues) ? bill.extra_dues : [])
+    .filter((x) => x?.id && x.due && Number(x.amount) > 0)
+    .sort((a, b) => a.due.localeCompare(b.due))
+}
+function extraDueItems(bill, fromIso, horizonDays) {
+  const end = isoDate(new Date(parseISO(fromIso).getTime() + horizonDays * DAY_MS))
+  return extraDues(bill).filter((x) => x.due <= end).map((x) => ({
+    billId: bill.id, name: bill.name, extraDue: x.id, note: x.note || '',
+    date: x.due < fromIso ? fromIso : x.due, originalDate: x.due, overdue: x.due < fromIso,
+    amount: Number(x.amount), fullAmount: Number(x.amount), partialPaid: 0,
+    category: bill.category || 'Bills', cadence: bill.cadence,
+  }))
 }
 
 // Earliest date from which unpaid cycles are known to be genuinely owed: the
@@ -2404,7 +2429,7 @@ export function rejectKey(billId, txnId) {
 // Suggest a payment only when the merchant is the bill (or a known payee).
 // Dollar-proximity alone is not a match. Rejected pairs never come back.
 export function suggestBillPayment(occ, transactions = [], todayIso = isoDate(), rejected = []) {
-  if (occ.outstandingBalance) return null
+  if (occ.outstandingBalance || occ.extraDue) return null
   const amt = Number(occ.amount || 0)
   const billId = occ.billId || occ.id
   const rejectedSet = new Set(rejected)
@@ -2665,6 +2690,7 @@ export function spendableToday(
     // list for the current paycheck window. Additive display data; the math
     // above is unchanged.
     windowItems: thisWindow.map((b) => ({
+      extraDue: b.extraDue || null, extraNote: b.note || '',
       outstandingBalance: !!b.outstandingBalance, estimated: !!b.estimated, balanceAsOf: b.balanceAsOf,
       id: b.billId || b.id || b.name,
       name: b.name,
@@ -2870,7 +2896,7 @@ export function projectBalance(startBalance, events, bufferFloor = 0) {
 /** @param {any} bill @param {any[]} [transactions] @param {string} [today] @param {number|null} [amount] */
 export function applyBillPayment(bill, transactions = [], today = isoDate(), amount = null) {
   const occs = unpaidBills([bill], transactions, today, 0)
-    .filter((o) => o.billId === bill.id && !o.outstandingBalance && !o.preStart && (o.originalDate || o.date) <= today)
+    .filter((o) => o.billId === bill.id && !o.outstandingBalance && !o.extraDue && !o.preStart && (o.originalDate || o.date) <= today)
     .map((o) => ({ due: o.originalDate || o.date, owed: Number(o.amount || 0), partialPaid: Number(o.partialPaid || 0) }))
     .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))
   if (!occs.length) {

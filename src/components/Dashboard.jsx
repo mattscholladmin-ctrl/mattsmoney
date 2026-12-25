@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { fetchAll } from '../lib/api'
+import { applyAutoPayment, confirmPaymentMatch, fetchAll } from '../lib/api'
+import { runAutoMatch } from '../lib/auto-match.js'
 import { dedupeTransactions, setCategoryAliases } from '../lib/budget'
 import { demoData } from '../lib/demoData'
 import DwApp from './DwApp'
@@ -29,6 +30,7 @@ export default function Dashboard({ session, demo = false }) {
   const bankAttempt = useRef(0)
   const bankChecked = useRef(null)
   const bankFailure = useRef('')
+  const matchFailures = useRef(new Set())
   const read = useCallback(async ({bank=false,force=false}={}) => {
     setSyncing(true)
     if (!demo && bank && (force || Date.now()-bankAttempt.current >= 300000)) {
@@ -39,7 +41,10 @@ export default function Dashboard({ session, demo = false }) {
         else bankFailure.current='Some bank connections could not refresh. These figures may use older balances. Check Settings.'
       } catch (err) { bankFailure.current=`Bank refresh failed. Saved balances may be out of date. ${err.message}` }
     }
-    const raw=await fetchAll()
+    let raw=await fetchAll()
+    // Record payments that clearly belong to one bill, then read the result.
+    const matched=await runAutoMatch({...raw,transactions:dedupeTransactions(raw.transactions)},{applyAutoPayment,confirmPaymentMatch},undefined,matchFailures.current)
+    if (matched) raw=await fetchAll()
     return {...raw,transactions:dedupeTransactions(raw.transactions),fetchedAt:new Date().toISOString(),bankCheckedAt:bankChecked.current,bankRefreshError:bankFailure.current}
   },[demo,cacheKey])
   const refreshRecords = useMemo(()=>createReload(read, d=>{

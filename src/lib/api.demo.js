@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { paymentState, AUTO_OFF } from './auto-match.js'
 import { applyDemoPaymentMatch, paymentBillState } from "./payment-match.js";
 
 import { billFields, checkBillSnapshot } from './bill-write.js';
@@ -9,7 +10,7 @@ import {applyDemoAppleMatch} from "./apple-bill-match.js";
 import { demoData } from "./demoData";
 import { isoDate } from "./format";
 
-const KEY = "budget.demoStore.v4";
+const KEY = "budget.demoStore.v5";
 
 function nid() {
   return globalThis.crypto?.randomUUID?.() || `id-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -423,12 +424,30 @@ export async function confirmPaymentMatch(payload) {
   return { ok:true }
 }
 
+export async function applyAutoPayment(payload) {
+  const txn = list('transactions').find(t => t.id === payload.p_transaction_id)
+  const bill = list('bills').find(b => b.id === payload.p_bill_id)
+  if (!txn || txn.payment_match || !bill || JSON.stringify(paymentState(bill)) !== JSON.stringify(payload.p_before)) throw new Error('The bill changed')
+  Object.assign(bill, payload.p_after)
+  txn.payment_match = { kind:'auto', id:bill.id, due:payload.p_parts[0].due, amount:Number(txn.amount), complete:false,
+    parts:payload.p_parts, before:payload.p_before, after:paymentState(bill), confirmed_at:Date.now() }
+  save()
+}
+
 export async function undoPaymentMatch(transaction) {
   const current = list('transactions').find(t => t.id === transaction.id)
   const match = current?.payment_match
   if (!match) return
   if (JSON.stringify(match) !== JSON.stringify(transaction.payment_match)) throw new Error('The match changed. Reload before undoing it.')
   if (match.kind === 'card') return deleteDebtPayment(current.id)
+  if (match.kind === 'auto') {
+    const bill = list('bills').find(b => b.id === match.id)
+    if (!bill || JSON.stringify(paymentState(bill)) !== JSON.stringify(match.after)) throw new Error('This bill changed after the match. Undo newer matches first or check the bill in Bills.')
+    Object.assign(bill, match.before)
+    current.payment_match = null
+    current.note = [current.note, AUTO_OFF].filter(Boolean).join(' ')
+    return save()
+  }
   if (!match.before) throw new Error('This match was saved before Undo could capture the prior bill state.')
   const bill = list('bills').find(b => b.id === match.id)
   if (!bill || JSON.stringify(paymentBillState(bill,match.kind)) !== JSON.stringify(match.after) ||

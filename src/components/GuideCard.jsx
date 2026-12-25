@@ -5,7 +5,7 @@ import { useState } from 'react'
 // Lives in Settings. Static text by design — update it when features change.
 const SECTIONS = [
   {
-    title: 'The big number: Safe to spend',
+    title: 'The big number: Safe to Spend',
     body: (
       <>
         <p>
@@ -32,7 +32,7 @@ const SECTIONS = [
             this pay period's category budgets (groceries, gas, dining, etc.),
             reset from your last real payday. It's shown as one <em>"Everyday
             spending (budgets left)"</em> line, separate from bills — tap it to see
-            each category. This makes Safe to spend
+            each category. This makes Safe to Spend
             <strong> what's truly free for extras</strong>, after the everyday
             spending you already plan on. As you actually buy groceries, that line
             shrinks by the same amount, so nothing is counted twice — and anything
@@ -53,8 +53,8 @@ const SECTIONS = [
         </ul>
         <p>
           The slim strip at the top of the dashboard shows the four vitals at a
-          glance — Safe to spend, Total cash, Spent this month, and your
-          debt-free date. A small Safe-to-spend also stays visible in the menu
+          glance — Safe to Spend, Total cash, Spent this month, and your
+          debt-free date. A small Safe to Spend also stays visible in the menu
           bar wherever you are in the app.
         </p>
         <p>
@@ -82,7 +82,7 @@ const SECTIONS = [
           <li>
             <strong>Brand new?</strong> A <strong>"Let's get you set up"</strong>
             card sits at the top of the Dashboard until three things exist: an
-            account, your paycheck, and your regular bills. Safe to spend can't
+            account, your paycheck, and your regular bills. Safe to Spend can't
             mean anything until all three are in, so the card walks you through
             them in order and disappears on its own once you're done.
           </li>
@@ -92,7 +92,7 @@ const SECTIONS = [
             forces a fresh pull.
           </li>
           <li>
-            <strong>Glance at Safe to spend</strong> before spending money. That's
+            <strong>Glance at Safe to Spend</strong> before spending money. That's
             the whole habit.
           </li>
           <li>
@@ -134,7 +134,7 @@ const SECTIONS = [
           The Accounts tile on the dashboard lists every connected account.
           The dollar amounts line up in one column. Under each number, a faint
           note says whether that figure is available or current, and whether
-          the account is in safe to spend. Accounts are not repeated in the menu.
+          the account is in Safe to Spend. Accounts are not repeated in the menu.
         </p>
         <ul>
           <li>
@@ -152,7 +152,7 @@ const SECTIONS = [
           </li>
           <li>
             <strong>Hiding an account removes it everywhere</strong> — the list,
-            all totals, safe-to-spend, and the forecast. Unhide it anytime in
+            all totals, Safe to Spend, and the forecast. Unhide it anytime in
             Manage.
           </li>
           <li>
@@ -245,7 +245,7 @@ const SECTIONS = [
         <ul>
           <li>
             Bills are recurring by schedule (monthly on a day, weekly, etc.). They
-            reduce Safe to spend from the moment they're due until the payment
+            reduce Safe to Spend from the moment they're due until the payment
             actually posts in your bank feed.
           </li>
           <li>
@@ -266,7 +266,7 @@ const SECTIONS = [
             <strong> "Spotted — not tracked yet,"</strong> tap <strong>"Add as
             bill"</strong> to confirm a real one or <strong>✕</strong> to dismiss one
             that isn't a bill (an occasional coffee, say). A dismissed one stays gone,
-            and it never touched your Safe to spend to begin with — only bills you
+            and it never touched your Safe to Spend to begin with — only bills you
             actually track do.
           </li>
           <li>
@@ -275,7 +275,7 @@ const SECTIONS = [
             <strong> "Save each paycheck"</strong> on it — the bill's toggle is in the
             Recurring bills hub, a debt's is right under it on the Debt tile — and the
             app <strong>builds up the money a bit at a time</strong>, holding a little
-            more out of your Safe to spend each paycheck until the <strong>whole
+            more out of your Safe to Spend each paycheck until the <strong>whole
             amount is set aside by the day it's due</strong>. So it never surprises
             you, and it can't quietly hit as a lump either (counted once, never
             twice). <strong>Nothing is held the moment you turn it on</strong> — it
@@ -287,18 +287,18 @@ const SECTIONS = [
           <li>
             <strong>Move it to savings — without your number dropping twice.</strong>
             Open the <strong>"Toward bills each paycheck"</strong> or
-            <strong> "Toward debt each paycheck"</strong> line on your Safe to spend
+            <strong> "Toward debt each paycheck"</strong> line on your Safe to Spend
             card to see each one: how much is set aside so far, and its target. When
             you actually move that paycheck's share into your savings account, tap
             <strong> "I moved it"</strong>. The app moves the cash out of checking and
             into savings for you and <strong>releases the same amount from the hold</strong>,
-            so your Safe to spend doesn't budge — the money was already spoken for.
+            so your Safe to Spend doesn't budge — the money was already spoken for.
             The release only counts money that's really in savings, so a transfer your
             bank hasn't shown yet can never make your number look bigger than it is.
             (Tapped it by mistake? Hit <strong>"undo"</strong> right below.)
           </li>
           <li>
-            <strong>Three matching lines, one per kind.</strong> Under Safe to spend
+            <strong>Three matching lines, one per kind.</strong> Under Safe to Spend
             you'll see <strong>"Saving toward goals,"</strong>
             <strong> "Toward debt each paycheck,"</strong> and
             <strong> "Toward bills each paycheck"</strong> — each has a
@@ -352,14 +352,14 @@ const SECTIONS = [
             your forecast. Leave the deadline off and it's tagged
             <strong> "no deadline"</strong> — no paycheck plan, sits out of the
             forecast — but you can still put money in anytime and that money counts
-            (held out of Safe to spend, and in your net worth). Add a date whenever
+            (held out of Safe to Spend, and in your net worth). Add a date whenever
             you want it to become a plan.
           </li>
           <li>
             <strong>Saving vs. Paused — tap the pill under a goal.</strong> A goal
             with a deadline starts <strong>● Saving</strong>: it shows what to set aside
             <strong> per paycheck</strong>, and that money is held out of your
-            <strong> Safe to spend</strong> and your forecast — so goal money isn't
+            <strong> Safe to Spend</strong> and your forecast — so goal money isn't
             money you can also spend. <strong>Nothing is held the moment you create
             or activate a goal</strong> — it waits for your <strong>next real
             paycheck</strong> to land, then builds up a slice at a time from there
@@ -373,12 +373,12 @@ const SECTIONS = [
             disappears and nothing is held — the goal just sits there as a target
             you can still see and fund whenever. Use this when you want to
             remember a goal but can't afford its payments yet. If your saving
-            goals need more than a paycheck covers, Safe to spend goes negative on
+            goals need more than a paycheck covers, Safe to Spend goes negative on
             purpose — a signal to stretch a deadline or pause a goal.
           </li>
           <li>
             <strong>Saved</strong> (the green bar) is money you've put aside — held
-            out of Safe to spend so you can't accidentally spend it.
+            out of Safe to Spend so you can't accidentally spend it.
             <strong> Spent</strong> (the brick-red bar) fills as you tag purchases to
             the goal (do that when adding/editing a transaction — "Counts toward
             goal").
@@ -398,7 +398,7 @@ const SECTIONS = [
             goal's slice plus what's "unassigned." When money lands there, use the +
             button's <strong>"Fill a goal's bucket?"</strong> to add it to the right
             goal. (Money in a savings bucket is counted once, correctly — it's not
-            held out of Safe to spend twice.)
+            held out of Safe to Spend twice.)
           </li>
           <li>
             <strong>A running total sits at the top of the tile</strong> — what to
@@ -433,13 +433,13 @@ const SECTIONS = [
             (a date is optional), and tap <strong>Hold it</strong>.
           </li>
           <li>
-            That amount drops straight out of your <strong>Safe to spend</strong>
+            That amount drops straight out of your <strong>Safe to Spend</strong>
             (you'll see a "Set aside" line in the breakdown) and out of your lowest-day
             forecast — so you can't accidentally spend it.
           </li>
           <li>
             When you've paid it, or you no longer need to hold it, tap
-            <strong> Done</strong> and the money flows back into safe to spend.
+            <strong> Done</strong> and the money flows back into Safe to Spend.
           </li>
           <li>
             Use this instead of making a fake savings goal for a one-time expense.
@@ -498,7 +498,7 @@ const SECTIONS = [
           <li>
             <strong>Pause a debt — tap ● Active / ○ Inactive.</strong> Every debt has
             a small pill under it. Tap it to make the debt <strong>○ Inactive</strong>
-            and it drops out of your bills, your forecast, your Safe to spend, and
+            and it drops out of your bills, your forecast, your Safe to Spend, and
             your payoff plan — but stays <strong>listed (greyed out)</strong> so you
             never lose track of it. Handy for a debt you're disputing or have put on
             hold. Tap again to bring it back to <strong>● Active</strong>. (Same idea
@@ -582,7 +582,7 @@ const SECTIONS = [
             (red) if the balance actually dips below $0.
           </li>
           <li>
-            "Lowest safe to spend" applies your reserves to that low; "lowest in the
+            "Lowest Safe to Spend" applies your reserves to that low; "lowest in the
             bank" is the raw balance. <strong>"Cash lasts (if income stops)"</strong>
             counts days until your spendable cash would fall to your buffer floor
             (not all the way to $0) if no more money came in — the same
@@ -662,7 +662,7 @@ const SECTIONS = [
             budget shows a bar — <strong>green</strong> under, <strong>amber</strong>
             close, <strong>red</strong> over. These budgets do two jobs: they benchmark
             your actual spending (and show per-category in <strong>Where it goes</strong>),
-            <strong> and</strong> they're what gets held out of your Safe to spend and
+            <strong> and</strong> they're what gets held out of your Safe to Spend and
             folded into New Normal. <strong>Rename a whole category right here</strong> — in the
             Edit panel, tap a category name and type a new one. It renames the
             <strong> whole category</strong>: the budget <em>and</em> every transaction
@@ -690,7 +690,7 @@ const SECTIONS = [
             <strong> + Spend less</strong> — that last one models
             <strong> cutting your spending</strong> by an amount (say $200/mo less on
             dining), which pushes the number back up the same way income does. It
-            shows your <strong>new safe-to-spend per paycheck</strong>. The
+            shows your <strong>new Safe to Spend per paycheck</strong>. The
             <strong> ● Goals</strong> and <strong>● Debt</strong> chips let you drop
             either from the baseline — so you can see the picture <em>during</em> a
             goal, or <em>after</em> it's funded / a debt's paid off. It also walks
@@ -756,7 +756,7 @@ const SECTIONS = [
             Screen), open it from there, then turn on notifications in Settings.
           </li>
           <li>
-            Alerts: bill due soon (skips ones you've already paid), safe-to-spend
+            Alerts: bill due soon (skips ones you've already paid), Safe to Spend
             getting low, paycheck expected, budget running low, and a Sunday
             <strong> weekly money recap</strong> (spent, in, net, what's coming).
           </li>
@@ -782,7 +782,7 @@ const SECTIONS = [
           <li>
             <strong>Read:</strong> cash, cards, debts, bills, goals, income,
             set-asides, recent purchases, budgets, credit scores, phases, buffer,
-            and Safe to spend — including a debt's first payment date, next due,
+            and Safe to Spend — including a debt's first payment date, next due,
             and whether it's not-started-yet, due, or late.
           </li>
           <li>
@@ -873,7 +873,7 @@ const SECTIONS = [
             might be spoken for.
           </li>
           <li>
-            <strong>Safe to spend seems low</strong> — check the breakdown right
+            <strong>Safe to Spend seems low</strong> — check the breakdown right
             under the number; it lists exactly what's being held back and why.
             A loan with a first payment still ahead will hold that payment even
             though it isn't late yet.
@@ -921,20 +921,21 @@ function Section({ title, children }) {
 export default function GuideCard({ current = false }) {
   if (current) return (
     <div className="dw-mute">
-      <p><strong>Keeping figures current.</strong> The app reloads saved records when you return and while it is open. Bank refreshes are attempted on opening and periodically while visible. Home and Settings use the same saved balances; Home identifies an older or failed bank check. Use Refresh bank balances to check again. Bills marked + tax reserve only the confirmed base price until the additional tax is known; purchase and forecast estimates identify that uncertainty. Background reloads preserve unfinished forms.</p>
-      <p><strong>Start on Home.</strong> Safe to spend uses available cash in the accounts you include. Missing available balances are identified and excluded; current balances never replace them.</p>
-      <p><strong>What is reserved?</strong> Bills due before payday, later first-payment shares when enabled, your buffer, saved goal money, set-asides, remaining category budgets, and enabled goal/debt commitments. Tap the information button beside Safe to spend for the complete breakdown.</p>
-      <p><strong>Check a purchase.</strong> Open this on Home to preview a new, unbudgeted expense against today’s safe-to-spend amount. It shows what remains and the daily amount until payday. Expected income is never added to today’s cash. Missing included balances or a failed reload make the estimate incomplete. A bill or purchase already covered by a category budget is already reserved; this check treats the amount as an additional expense. Nothing is saved or paid.</p>
+      <p><strong>Keeping figures current.</strong> The app reloads saved records when you return and while it is open. Bank refreshes are attempted on opening and periodically while visible. Home and Settings use the same saved balances; Home identifies an older or failed bank check. Use Check for new transactions to pull in whatever your bank has sent so far. Bills marked + tax reserve only the confirmed base price until the additional tax is known; purchase and forecast estimates identify that uncertainty. Background reloads preserve unfinished forms.</p>
+      <p><strong>Start on Home.</strong> Safe to Spend uses available cash in checking and savings, plus any other account you include. Missing available balances are identified and excluded; current balances never replace them.</p>
+      <p><strong>What is reserved?</strong> Bills due before payday, later first-payment shares when enabled, your buffer, saved goal money, set-asides, remaining category budgets, and enabled goal/debt commitments. Tap the information button beside Safe to Spend for the complete breakdown.</p>
+      <p><strong>Check a purchase.</strong> Open this under Bills, Goals &amp; debts to preview a new, unbudgeted expense against today’s Safe to Spend amount. It shows what remains and the daily amount until payday. Expected income is never added to today’s cash. Missing included balances or a failed reload make the estimate incomplete. A bill or purchase already covered by a category budget is already reserved; this check treats the amount as an additional expense. Nothing is saved or paid.</p>
       <p><strong>Goals and debts.</strong> Their switches change your account’s spending plan. They do not make a payment or move money. Debt commitments cover at least the regular share, or the remaining amount due before payday if larger. Goal contributions stop at the remaining target.</p>
       <p><strong>Income.</strong> Steady confirmed income determines payday timing. A received deposit is already in bank cash; reviewing extra pay never adds it again. Expected future income is not cash you can spend today.</p>
       <p><strong>Saving bill edits.</strong> Amounts must be greater than zero and use no more than two decimal places. A save failure keeps your edit visible. If another session changed the bill, your old form cannot overwrite it; review the latest bill before trying again.</p>
-      <p><strong>Bills.</strong> Paid status applies through the saved due date. A partial payment keeps the original due date and reserves the remainder. Future first payments are saved for without being marked late. Weekly bills keep their weekly schedule.</p>
+      <p><strong>Bills.</strong> Paid status applies through the saved due date. A partial payment keeps the original due date and reserves the remainder. Future first payments are saved for without being marked late. Weekly bills keep their weekly schedule. Edit a bill to give it an end date or extra due dates.</p>
+      <p><strong>Matched payments.</strong> When a posted bank payment clearly belongs to one bill, the app records it for you, oldest amount first. Tap it under Matched for you to undo it. If an expected charge is a few days late, Home asks what happened.</p>
       <p><strong>Review and Activity.</strong> Posted transactions are reviewed oldest first. Skip moves a card to the back. A failed save leaves it in the queue; undo becomes available after a successful save, including after the final card. Pending charges stay visible in Activity until they post. You can also mark a charge Reviewed without assigning a bucket. Connecting a bank does not automatically review its charges. Saved categories and visibility follow the transaction across devices. If another device changed the same note or category, reload before retrying so its correction is not overwritten. Apple charges require a bill match you review and confirm. Pending Apple charges cannot mark a bill paid. Match amounts must equal the posted charge to the cent; each payment records its selected due date.</p>
       <p><strong>Insights.</strong> Spending charts use calendar months; paycheck reserves use payday periods. Your needs/wants/savings split is your choice and does not replace the cash calculation. Tap a month, category, or merchant in Insights to see its transactions. Activity can show spending only or all records, including income, transfers, and debt payments, with month and category filters. Transfers and debt payments stay out of spending charts so a card purchase is not counted again when you pay the card. Hiding a charge from Insights changes the charts, not your bank balance or obligation reserves.</p>
       <p><strong>Freshness.</strong> A refresh reloads saved budget data. The bank-balance date tells you when the cash was recorded. If refresh fails, a warning identifies cached data.</p>
       <p><strong>Across devices.</strong> Your goal/debt switches, bills switch, needs/wants/savings split, reviewed extra pay, and text size save to your account. Other open devices check for updates when you return to them and every 30 seconds while visible. The first device imports its existing preferences once; later devices use the saved plan. Preferences shows saving status and a retry button if a save fails. Unsaved changes stay on the original device until a retry succeeds. Chat snapshots use the same saved switches.</p>
-      <p><strong>Forecast.</strong> Home projects 30, 60 or 90 days using available cash, confirmed future pay, scheduled bills and debts, protected savings, and your daily spending assumption. Expected pay is labeled and never increases today’s Safe to spend. Same-day expenses are checked before pay arrives. Missing balances make the estimate incomplete.</p>
-      <p><strong>Category budgets.</strong> Home lets you edit monthly category limits and preview their effect before saving. The monthly spending charts and paycheck reserves cover different periods.</p>
+      <p><strong>Forecast.</strong> The cash-flow forecast (Bills, Goals &amp; debts) projects 30, 60 or 90 days using available cash, confirmed future pay, scheduled bills and debts, protected savings, and your daily spending assumption. Expected pay is labeled and never increases today’s Safe to Spend. Same-day expenses are checked before pay arrives. Missing balances make the estimate incomplete.</p>
+      <p><strong>Category budgets.</strong> Bills, Goals &amp; debts lets you edit monthly category limits and preview their effect before saving. The monthly spending charts and paycheck reserves cover different periods.</p>
       <p><strong>Debt comparison.</strong> Compare your regular payment with extra payments, using the saved payment frequency and APR. Missing APR is shown explicitly; dates and interest are estimates. Comparing does not change a debt or make a payment.</p>
       <p><strong>Bank connections.</strong> The connection card separates saved balance dates from the bank’s transaction update time. Refresh reports partial failures; Reconnect bank access renews an existing connection without adding duplicate accounts. Repair connection appears when the bank requires sign-in.</p>
       <p><strong>Shop.</strong> Plan meals from starter recipes or your own recipes, add ingredients to a list, and keep staples. Grocery spending comes from posted transactions; prices you enter are estimates. Save shopping changes to sync meals, lists, staples and reviewed receipts to your account. Conflicting changes on another device require a reload before saving; an unsaved draft stays on its original device. Receipt images are read locally in your browser. Review the extracted details before adding and saving a receipt. Receipts do not create budget transactions or count spending twice. Copy list works directly; Send to Reminders requires the named Apple Shortcut described in Shop.</p>

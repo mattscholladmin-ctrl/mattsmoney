@@ -1,6 +1,6 @@
 // @ts-nocheck
 // First-run path. A brand-new account otherwise lands on a page of empty tiles
-// with no indication of what to do first — and because Safe to spend needs a
+// with no indication of what to do first — and because Safe to Spend needs a
 // balance, an income source AND bills before it means anything, the order
 // genuinely matters. This card lays out that order, tracks progress, and jumps
 // you to the right place for each step. It renders ONLY while setup is
@@ -39,7 +39,7 @@ export default function SetupGuide({ hasAccounts, hasIncome, hasBills, onGoToBil
     {
       done: hasIncome,
       title: 'Add your paycheck',
-      body: "How much you get paid and how often. The app uses this to know when money next comes in, so it can tell you what's safe to spend until then.",
+      body: "How much you get paid and how often. The app uses this to know when money next comes in, so it can tell you what's Safe to Spend until then.",
       action: () => focusTile('income'),
       cta: 'Add income',
     },
@@ -61,7 +61,7 @@ export default function SetupGuide({ hasAccounts, hasIncome, hasBills, onGoToBil
         <span className="text-xs text-slate-400 shrink-0">{doneCount} of 3 done</span>
       </div>
       <p className="text-sm text-slate-500 mt-1">
-        Three things, then your “safe to spend” number starts working. It takes a
+        Three things, then your “Safe to Spend” number starts working. It takes a
         few minutes.
       </p>
 

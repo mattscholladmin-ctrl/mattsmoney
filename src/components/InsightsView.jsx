@@ -414,7 +414,7 @@ export default function InsightsView({
           <p className="text-2xl font-bold text-slate-800 mt-1">{cur.count}</p>
         </div>
         <div className={card}>
-          <p className="text-xs text-slate-400">Safe to spend</p>
+          <p className="text-xs text-slate-400">Safe to Spend</p>
           <p className={`text-2xl font-bold mt-1 ${(safeToSpend || 0) < 0 ? 'text-red-500' : 'text-slate-800'}`}>{safeToSpend == null ? '—' : money(safeToSpend)}</p>
         </div>
       </div>
@@ -644,7 +644,7 @@ export default function InsightsView({
               </div>
               {safeToSpend != null && Number(extraPay) > safeToSpend && (
                 <p className="text-xs text-amber-700 mt-1">
-                  That's more than your current Safe to spend ({money(safeToSpend)}) — this plan assumes you'll have it free every month, not just this one.
+                  That's more than your current Safe to Spend ({money(safeToSpend)}) — this plan assumes you'll have it free every month, not just this one.
                 </p>
               )}
             </div>
@@ -720,7 +720,7 @@ export default function InsightsView({
             <div className="mt-4 space-y-2 border-t border-slate-100 pt-3 text-sm">
               {safeToSpend != null && (
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Safe to spend</span>
+                  <span className="text-slate-500">Safe to Spend</span>
                   <span className="text-slate-700">
                     {money(safeToSpend)}
                     {(Number(wiIncome) > 0 || Number(wiDebt) > 0) && (
@@ -761,7 +761,7 @@ export default function InsightsView({
             <h2 className="font-semibold text-slate-800 mb-1">New Normal</h2>
             <p className="text-xs text-slate-400 mb-3">
               Add income and expenses you're expecting — a move, a raise, a new bill — and see
-              your new safe-to-spend per paycheck. Nothing here is saved.
+              your new Safe to Spend per paycheck. Nothing here is saved.
             </p>
 
             {nnHasBaseline && (
@@ -821,7 +821,7 @@ export default function InsightsView({
                     </div>
                   )}
                   <div className="flex justify-between border-t border-slate-200 mt-1 pt-1.5 font-semibold text-slate-800">
-                    <span>Steady safe-to-spend (hypothetical)</span>
+                    <span>Steady Safe to Spend (hypothetical)</span>
                     <span className={nnBaseline < 0 ? 'text-red-600' : ''}>{money(nnBaseline)}</span>
                   </div>
                 </div>

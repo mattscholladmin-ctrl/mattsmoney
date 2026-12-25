@@ -73,7 +73,7 @@ export default function SpendableCard({ info, everydayByCat = [], billSmoothed =
     return (
       <section className="rounded-2xl p-5 shadow bg-white">
         <p className="text-xs uppercase tracking-widest text-slate-500 whitespace-nowrap">
-          Safe to spend
+          Safe to Spend
         </p>
         <p className="text-5xl font-bold mt-2 cp-mono text-slate-300 whitespace-nowrap">$—</p>
         <p className="text-sm mt-3 text-slate-600">
@@ -101,7 +101,7 @@ export default function SpendableCard({ info, everydayByCat = [], billSmoothed =
     background: `conic-gradient(#3b82f6 0 ${p1}%, #7c3aed ${p1}% ${p1+p2}%, #ca8a04 ${p1+p2}% ${p1+p2+p3}%, #059669 ${p1+p2+p3}% ${p1+p2+p3+p4}%, #3f3f46 ${p1+p2+p3+p4}% 100%)`,
   }
 
-  // #1 Daily allowance: split what's safe to spend evenly over the days left
+  // #1 Daily allowance: split what's Safe to Spend evenly over the days left
   // until the next paycheck, so there's a simple "spend this much a day" number.
   const daysUntil = nextIncome
     ? Math.max(1, Math.ceil((new Date(nextIncome.date + 'T00:00:00') - new Date()) / 86400000))
@@ -144,7 +144,7 @@ export default function SpendableCard({ info, everydayByCat = [], billSmoothed =
       <div className="mm-spend-body">
       <div className="flex items-center justify-between gap-3">
         <p className="text-[0.7rem] uppercase tracking-widest text-slate-500 whitespace-nowrap">
-          Safe to spend
+          Safe to Spend
           <button
             type="button"
             onClick={() => setShowFormula((v) => !v)}
@@ -375,7 +375,7 @@ export default function SpendableCard({ info, everydayByCat = [], billSmoothed =
           </li>
         )}
         <li className="flex justify-between border-t border-slate-200 pt-2 mt-2 font-medium">
-          <span className="text-slate-700">= Safe to spend</span>
+          <span className="text-slate-700">= Safe to Spend</span>
           <span className={negative ? 'text-red-600' : 'text-slate-800'}>
             {negative ? `−${money(Math.abs(spendable))}` : money(spendable)}
           </span>
@@ -395,7 +395,7 @@ export default function SpendableCard({ info, everydayByCat = [], billSmoothed =
                   ? 'bg-sky-100 text-sky-700 border-sky-200'
                   : 'bg-slate-100 text-slate-400 border-slate-200'
               }`}
-              title="Include your goal set-asides in Safe to spend"
+              title="Include your goal set-asides in Safe to Spend"
             >
               {counting.goals ? '● Goals' : '○ Goals'}
             </button>
@@ -408,7 +408,7 @@ export default function SpendableCard({ info, everydayByCat = [], billSmoothed =
                   ? 'bg-sky-100 text-sky-700 border-sky-200'
                   : 'bg-slate-100 text-slate-400 border-slate-200'
               }`}
-              title="Include your debt payments in Safe to spend"
+              title="Include your debt payments in Safe to Spend"
             >
               {counting.debt ? '● Debt' : '○ Debt'}
             </button>
@@ -506,8 +506,8 @@ export default function SpendableCard({ info, everydayByCat = [], billSmoothed =
               <div className="mt-3">
                 <p className={`text-sm font-medium ${afterSpend >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
                   {afterSpend >= 0
-                    ? `✓ Yes — you'd still have ${money(afterSpend)} safe to spend.`
-                    : `✗ That's ${money(Math.abs(afterSpend))} past your safe-to-spend — it dips into your reserve.`}
+                    ? `✓ Yes — you'd still have ${money(afterSpend)} Safe to Spend.`
+                    : `✗ That's ${money(Math.abs(afterSpend))} past your Safe to Spend — it dips into your reserve.`}
                 </p>
                 {dipsBuffer && (
                   <p className="text-sm mt-1 text-amber-600">
@@ -518,7 +518,7 @@ export default function SpendableCard({ info, everydayByCat = [], billSmoothed =
                 )}
                 <ul className="mt-2 space-y-1 text-sm">
                   <li className="flex justify-between">
-                    <span className="text-slate-500">Safe to spend</span>
+                    <span className="text-slate-500">Safe to Spend</span>
                     <span>
                       <span className="text-slate-400">{money(spendable)} → </span>
                       <span className={`font-medium ${afterSpend < 0 ? 'text-red-600' : 'text-slate-800'}`}>
@@ -548,7 +548,7 @@ export default function SpendableCard({ info, everydayByCat = [], billSmoothed =
                         At your lowest point{lowest.date ? ` (${shortDate(lowest.date)})` : ''} before payday:
                       </p>
                       <div className="flex justify-between">
-                        <span className="text-slate-500">Lowest safe to spend</span>
+                        <span className="text-slate-500">Lowest Safe to Spend</span>
                         <span>
                           <span className="text-slate-400">{money(lowSafe)} → </span>
                           <span className={`font-medium ${lowSafeAfter < 0 ? 'text-red-600' : 'text-slate-800'}`}>

@@ -10,9 +10,10 @@ export function demoData() {
     settings: { id: 'demo', buffer_floor: 200, push_enabled: false, pull_enabled: false },
     accounts: [
       { id: 'a1', name: 'SoFi SoFi Checking', kind: 'spending', sort_order: 1, include_in_spendable: true, mask: '2418', institution: 'SoFi', plaid_account_id: 'plaid_a1' },
-      { id: 'a2', name: 'SoFi SoFi Savings', kind: 'savings', sort_order: 2, include_in_spendable: false, mask: '4495', institution: 'SoFi', plaid_account_id: 'plaid_a2' },
+      { id: 'a2', name: 'SoFi SoFi Savings', kind: 'savings', sort_order: 2, mask: '4495', institution: 'SoFi', plaid_account_id: 'plaid_a2' },
       // Long, real-world names (like the user's) so the layout is stress-tested.
       { id: 'a3', name: 'Capital One depository Account 8756', kind: 'spending', sort_order: 3, include_in_spendable: true, mask: '8756', institution: 'Capital One', plaid_account_id: 'plaid_a3' },
+      { id: 'a5', name: 'Old Checking', kind: 'spending', sort_order: 5, include_in_spendable: false, mask: '1091', institution: 'Capital One', plaid_account_id: 'plaid_a5' },
       // A hand-added cash account (no bank link) — powers the "Paid with" picker.
       { id: 'a4', name: 'Cash on hand', kind: 'spending', sort_order: 4, include_in_spendable: true, manual: true },
     ],
@@ -70,8 +71,14 @@ export function demoData() {
       { id: 'bi2', name: 'Phone', amount: 85, category: 'Utilities', cadence: 'monthly', due_day: 8, active: true },
       { id: 'bi3', name: 'Storage Unit', amount: 95, category: 'Housing', cadence: 'monthly', due_day: 2, active: true },
       { id: 'bi4', name: 'Spotify', amount: 11.99, category: 'Subscriptions', cadence: 'monthly', due_day: 22, active: true },
+      // Late phone bill plus a payment arrangement: exercises automatic matching
+      // and several due dates on one bill.
+      { id: 'bi6', name: 'Acme Wireless', amount: 120, category: 'Utilities', cadence: 'monthly', due_day: Number(addDays(20).slice(-2)), active: true,
+        outstanding_amount: 240, outstanding_through: addDays(-12), outstanding_due_date: addDays(-41), outstanding_as_of: addDays(-8), outstanding_note: 'Sample statement', outstanding_estimated: false,
+        extra_dues: [{ id: 'x1', due: addDays(6), amount: 45, note: 'Payment arrangement' }] },
+      { id: 'bi7', name: 'Streamly', amount: 8.99, category: 'Subscriptions', cadence: 'monthly', due_day: Number(addDays(-5).slice(-2)), active: true },
       { id: 'bi5', name: 'Gym', amount: 29, category: 'Health', cadence: 'monthly', due_day: 15, active: true },
-    ],
+    ].map((b) => ({ end_date: null, extra_dues: null, ...b })),
     budgets: [
       { id: 'bu1', category: 'Groceries', monthly_limit: 500 },
       { id: 'bu2', category: 'Dining', monthly_limit: 200 },
@@ -92,6 +99,8 @@ export function demoData() {
       // A cash purchase paid from "Cash on hand" — deleting/editing it reverses
       // that account's balance (the "Paid with" tag drives it).
       { id: 't20', txn_date: today, merchant: 'Bird Craft', amount: 5.0, category: 'Shopping', note: 'Paid with Cash on hand' },
+      { id: 'tw1', txn_date: addDays(-3), merchant: 'Acme Wireless', amount: 60, category: 'RENT_AND_UTILITIES', source: 'plaid', pending: false },
+      { id: 'tw2', txn_date: addDays(-2), merchant: 'Walmart', amount: 48.2, category: 'GENERAL_MERCHANDISE', source: 'plaid', pending: false },
       { id: 't2', txn_date: addDays(-1), merchant: 'Shell', amount: 38.0, category: 'Gas' },
       { id: 't3', txn_date: addDays(-1), merchant: 'Starbucks', amount: 6.75, category: 'FOOD_AND_DRINK' },
       { id: 't4', txn_date: addDays(-2), merchant: 'PetSmart', amount: 54.2, category: 'Pet' },

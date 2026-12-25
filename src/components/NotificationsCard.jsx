@@ -12,7 +12,7 @@ import {
 
 const ALERTS = [
   { key: 'notify_bill_due', label: 'Bill due soon', hint: 'A heads-up before a bill hits.' },
-  { key: 'notify_low_balance', label: 'Safe-to-spend gets low', hint: 'When your spendable money drops near zero.' },
+  { key: 'notify_low_balance', label: 'Safe to Spend gets low', hint: 'When your spendable money drops near zero.' },
   { key: 'notify_phase_change', label: 'Phase change coming up', hint: 'When your plan moves to a new phase.' },
   { key: 'notify_paycheck', label: 'Paycheck expected', hint: 'A reminder the day your pay should land.' },
   { key: 'notify_budget_threshold', label: 'Budget running low', hint: 'When a category is ~80% spent with time left in the month.' },

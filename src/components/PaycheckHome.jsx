@@ -15,11 +15,11 @@ function money0(n) {
 }
 
 const STS_COPY =
-  "Safe to spend is your checking balance minus the bills due before your next payday, minus this paycheck's share of bills due later, minus anything you've set aside. It's what's genuinely OK to spend until payday."
+  "Safe to Spend is your checking balance minus the bills due before your next payday, minus this paycheck's share of bills due later, minus anything you've set aside. It's what's genuinely OK to spend until payday."
 
 function BreakdownBar({ pay }) {
   const segs = [
-    { label: 'Safe to spend', amount: Math.max(0, pay.safeToSpend), cls: 'ph-seg-safe' },
+    { label: 'Safe to Spend', amount: Math.max(0, pay.safeToSpend), cls: 'ph-seg-safe' },
     { label: 'Bills due before payday', amount: Math.max(0, Number(pay.info.billsBeforePay || 0)), cls: 'ph-seg-due' },
     { label: "Later bills' share", amount: Math.max(0, Number(pay.info.laterShare || 0)), cls: 'ph-seg-share' },
     { label: 'Held aside', amount: Math.max(0, Number(pay.info.setAside || 0)), cls: 'ph-seg-held' },
@@ -65,7 +65,7 @@ export default function PaycheckHome({ pay, onGo }) {
       {/* Hero */}
       <section className="ph-hero">
         <div className="ph-hero-top">
-          <span className="ph-eyebrow">Safe to spend</span>
+          <span className="ph-eyebrow">Safe to Spend</span>
           {next && (
             <span className="ph-payday-pill">
               Payday {shortDate(next.date)}{daysLabel ? ` · ${daysLabel}` : ''}

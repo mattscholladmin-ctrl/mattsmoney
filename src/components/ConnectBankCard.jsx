@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { accountSummaries } from '../lib/budget.js';
+import { accountSummaries, countsAsSpendable } from '../lib/budget.js';
 import { useState, useCallback, useEffect } from "react";
 import { usePlaidLink } from "react-plaid-link";
 import {
@@ -30,6 +30,10 @@ const LS_TOKEN = "plaid.link_token";
 
 export default function ConnectBankCard({ onChanged, accounts = [], balances = [], plain = false, onToggle }) {
   const savedAccounts = accountSummaries(accounts, balances);
+  const [showEmpty, setShowEmpty] = useState(false);
+  const isEmpty = (a) =>
+    savedAccounts.find((x) => x.id === a.id)?.balance == null && !(countsAsSpendable(a) && !a.hidden);
+  const emptyCount = accounts.filter(isEmpty).length;
   const [linkToken, setLinkToken] = useState(null);
   const [repairId, setRepairId] = useState(null);
   const [syncMessage, setSyncMessage] = useState("");
@@ -255,10 +259,10 @@ export default function ConnectBankCard({ onChanged, accounts = [], balances = [
                 ? matches[0]
                 : matches.find((x) => x.plaid_item_id === it.item_id);
             const included = app
-              ? (app.include_in_spendable === true ||
-                  (app.include_in_spendable == null && app.kind !== "savings")) &&
-                !app.hidden
+              ? countsAsSpendable(app) && !app.hidden
               : false;
+            // Left-out accounts with no balance only add noise.
+            if (app && app.balance == null && !included && !showEmpty) return null;
             return (
               <div key={i} className="dw-plan-toggle">
                 {app && (
@@ -274,7 +278,7 @@ export default function ConnectBankCard({ onChanged, accounts = [], balances = [
                 <span className="grow">
                   <b>{accountTitle(a.name, a.mask)}</b>
                   <em>
-                    {app ? (included ? "In safe to spend" : "Left out") : a.subtype || a.type || ""}
+                    {app ? (included ? "In Safe to Spend" : "Left out") : a.subtype || a.type || ""}
                   </em>
                 </span>
                 <span className="dw-amt">
@@ -300,11 +304,10 @@ export default function ConnectBankCard({ onChanged, accounts = [], balances = [
               }),
             ),
         )
+        .filter((a) => showEmpty || !isEmpty(a))
         .map((a) => {
           const included =
-            (a.include_in_spendable === true ||
-              (a.include_in_spendable == null && a.kind !== "savings")) &&
-            !a.hidden;
+            countsAsSpendable(a) && !a.hidden;
           return (
             <div key={a.id} className="dw-plan-toggle">
               <button
@@ -317,12 +320,17 @@ export default function ConnectBankCard({ onChanged, accounts = [], balances = [
               />
               <span className="grow">
                 <b>{a.name}</b>
-                <em>{included ? "In safe to spend" : "Left out"}</em>
+                <em>{included ? "In Safe to Spend" : "Left out"}</em>
               </span>
             </div>
           );
         })}
 
+      {emptyCount > 0 && (
+        <button type="button" className="dw-link" onClick={() => setShowEmpty((v) => !v)}>
+          {showEmpty ? "Hide" : "Show"} {emptyCount} account{emptyCount === 1 ? "" : "s"} with no balance
+        </button>
+      )}
       <button
         onClick={start}
         disabled={busy}

@@ -16,9 +16,11 @@ import { checkPurchase, unpricedBillCosts } from "../lib/purchase-check.js";
 import ShopPage from "./ShopPage";
 import PlanningPanel from "./PlanningPanel.jsx";
 import GuideCard from "./GuideCard";
+import { unmatchedAppleCharges } from "../lib/apple-bill-match.js";
 import AppleBillMatcher from "./AppleBillMatcher.jsx";
 import { paymentSuggestions } from "../lib/payment-match.js";
 import PaymentMatches from "./PaymentMatches.jsx";
+import { allocatePayment, missedCharges } from "../lib/auto-match.js";
 import SubscriptionReview from "./SubscriptionReview.jsx";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -27,9 +29,6 @@ import {
   addTransaction,
   upsertBudget,
   updateAccount,
-  addIncome,
-  updateIncome,
-  deleteIncome,
   markBillPaid,
   addBill,
   updateBill,
@@ -305,6 +304,12 @@ export default function DwApp({ data, setData, load, session, demo, syncing, ref
       await markBillPaid(bill.id, bill.due || isoDate());
       return;
     }
+    if (bill.extraDue) {
+      const item = { kind: "extra", extraDue: bill.extraDue, due: bill.due, owed: Math.round(Number(bill.amount) * 100), partial: 0 };
+      const { fields } = allocatePayment(source, [item], amount, isoDate());
+      await updateBill(bill.id, fields, billSnapshot(source));
+      return;
+    }
     const { fields } = applyBillPayment(source, data.transactions || [], isoDate(), amount);
     if (!Object.keys(fields).length) throw new Error("Nothing is owed on this bill right now.");
     await updateBill(bill.id, fields, billSnapshot(source));
@@ -532,19 +537,18 @@ export default function DwApp({ data, setData, load, session, demo, syncing, ref
   const orderedBills = useMemo(() => deferredQueue(billIdeas, billFront), [billIdeas, billFront]);
 
   const nav = [
-    { id: "home", label: "Home", icon: ICONS.home },
-    { id: "insights", label: "Insights", icon: ICONS.chart },
-    { id: "activity", label: "Activity", icon: ICONS.grid },
+    { id: "home", label: "Home", icon: ICONS.home, pages: [["home", "Home"]] },
+    { id: "bills", label: "Bills", icon: ICONS.receipt, pages: [["bills", "Bills"], ["goals", "Goals & debts"], ["income", "Income"]] },
     {
-      id: "review",
-      label: "Review",
-      icon: ICONS.review,
+      id: "activity",
+      label: "Spending",
+      icon: ICONS.chart,
       badge: queue.length + billIdeas.length || null,
+      pages: [["activity", "Activity"], ["insights", "Insights"], ["review", "Review"], ["shop", "Shop"]],
     },
-    { id: "bills", label: "Bills", icon: ICONS.receipt },
-    { id: "shop", label: "Shop", icon: ICONS.receipt },
-    { id: "profile", label: "Settings", icon: ICONS.person },
+    { id: "profile", label: "Settings", icon: ICONS.person, pages: [["profile", "Settings"]] },
   ];
+  const group = nav.find((n) => n.pages.some(([id]) => id === page)) || nav[0];
 
   /* ================= HOME (paycheck-first overview) ================= */
 
@@ -691,7 +695,19 @@ export default function DwApp({ data, setData, load, session, demo, syncing, ref
               {paymentError}
             </p>
           )}
-          {page === "home" && <Home />}
+          {group.pages.length > 1 && (
+            <div className="dw-subtabs" role="group" aria-label={group.label}>
+              {group.pages.map(([id, label]) => (
+                <button key={id} type="button" className={page === id ? "on" : ""} aria-pressed={page === id} onClick={() => setPage(id)}>
+                  {label}
+                  {id === "review" && group.badge ? <b className="dw-badge">{group.badge}</b> : null}
+                </button>
+              ))}
+            </div>
+          )}
+          {group.id === "home" && <Home />}
+          {page === "goals" && <GoalsPage />}
+          {page === "income" && <IncomePage />}
           {page === "insights" && <Insights />}
           {page === "activity" && <Activity />}
           {page === "review" && <Review />}
@@ -701,7 +717,7 @@ export default function DwApp({ data, setData, load, session, demo, syncing, ref
         </main>
         <nav className="dw-tabs">
           {nav.map((n) => (
-            <button key={n.id} className={page === n.id ? "on" : ""} onClick={() => setPage(n.id)}>
+            <button key={n.id} className={group.id === n.id ? "on" : ""} onClick={() => setPage(n.id)}>
               <Icon d={n.icon} size={22} />
               {n.label}
               {n.badge ? (
@@ -732,8 +748,6 @@ function Profile() {
     useContext(DwContext);
   const [pw, setPw] = useState("");
   const [pwMsg, setPwMsg] = useState("");
-  const [job, setJob] = useState({ id: "", name: "", amount: "", cadence: "biweekly", anchor: "" });
-  const [jobMsg, setJobMsg] = useState("");
   const accounts = data.accounts || [];
   async function savePassword(e) {
     e.preventDefault();
@@ -750,47 +764,12 @@ function Profile() {
     setPwMsg(error ? error.message : "Password updated.");
     if (!error) setPw("");
   }
-  async function saveJob(e) {
-    e.preventDefault();
-    setJobMsg("");
-    if (!job.name || !(Number(job.amount) > 0)) {
-      setJobMsg("Name and amount are required.");
-      return;
-    }
-    try {
-      if (job.id) {
-        await updateIncome(job.id, {
-          name: job.name.trim(),
-          amount: Number(job.amount),
-          cadence: job.cadence,
-          anchor_date: job.anchor || null,
-          due_day: job.cadence === "monthly" && job.anchor ? Number(job.anchor.slice(8, 10)) : null,
-          confirmed: true,
-        });
-        setJobMsg("Paycheck updated.");
-      } else {
-        await addIncome({
-          name: job.name.trim(),
-          amount: Number(job.amount),
-          cadence: job.cadence,
-          anchor_date: job.anchor || null,
-          due_day: job.cadence === "monthly" && job.anchor ? Number(job.anchor.slice(8, 10)) : null,
-          confirmed: true,
-        });
-        setJobMsg("Paycheck added.");
-      }
-      setJob({ id: "", name: "", amount: "", cadence: "biweekly", anchor: "" });
-      load();
-    } catch (err) {
-      setJobMsg(err.message);
-    }
-  }
   return (
     <div className="dw-page">
       <header className="dw-page-h">
         <div>
           <h1>Settings</h1>
-          <p className="dw-sub">Accounts, paychecks, type size, and connections.</p>
+          <p className="dw-sub">Accounts, text size, and connections.</p>
         </div>
       </header>
       <div className="dw-ins-2">
@@ -813,7 +792,7 @@ function Profile() {
               Accounts
             </div>
             <p className="dw-mute" style={{ margin: "0 0 8px" }}>
-              Each account is listed once. The switch keeps it in or out of safe to spend.
+              Each account is listed once. The switch keeps it in or out of Safe to Spend.
             </p>
             <ConnectBankCard
           balances={data.balances || []}
@@ -824,119 +803,6 @@ function Profile() {
                 updateAccount(id, { include_in_spendable: on, hidden: false }).then(load)
               }
             />
-          </section>
-          <section className="dw-card">
-            <div className="dw-k">Steady paychecks</div>
-            <p className="dw-mute" style={{ margin: "6px 0 0" }}>
-              Steady pay sets the payday schedule. Received extra pay is already in bank cash.
-            </p>
-            <div className="dw-tx-list" style={{ marginTop: 8 }}>
-              {(data.income || [])
-                .filter(
-                  (s) =>
-                    !(Number(s.amount || 0) === 0 && s.cadence === "one_time" && !s.anchor_date),
-                )
-                .map((s) => (
-                  <div key={s.id} className="dw-tx" style={{ cursor: "default" }}>
-                    <span className="grow">
-                      <b>{s.name}</b>
-                      <em>
-                        {s.cadence === "biweekly"
-                          ? "Every 2 weeks"
-                          : s.cadence === "weekly"
-                            ? "Every week"
-                            : s.cadence === "monthly"
-                              ? "Every month"
-                              : s.cadence}
-                      </em>
-                    </span>
-                    <span className="dw-amt">{moneyFull(s.amount)}</span>
-                    <button
-                      className="dw-link"
-                      type="button"
-                      onClick={() =>
-                        setJob({
-                          id: s.id,
-                          name: s.name || "",
-                          amount: String(s.amount || ""),
-                          cadence: s.cadence || "biweekly",
-                          anchor: s.anchor_date || "",
-                        })
-                      }
-                    >
-                      Edit
-                    </button>
-                    <button
-                      className="dw-link"
-                      type="button"
-                      onClick={() =>
-                        deleteIncome(s.id).then(() => {
-                          setJobMsg("Paycheck removed.");
-                          load();
-                        }).catch(err=>setJobMsg(err.message || "Could not remove the paycheck."))
-                      }
-                    >
-                      Delete
-                    </button>
-                  </div>
-                ))}
-            </div>
-            <form onSubmit={saveJob}>
-              <label className="dw-field">
-                Name
-                <input
-                  value={job.name}
-                  onChange={(e) => setJob({ ...job, name: e.target.value })}
-                />
-              </label>
-              <label className="dw-field">
-                Amount each check
-                <input
-                  type="number"
-                  value={job.amount}
-                  onChange={(e) => setJob({ ...job, amount: e.target.value })}
-                />
-              </label>
-              <label className="dw-field">
-                How often
-                <select
-                  value={job.cadence}
-                  onChange={(e) => setJob({ ...job, cadence: e.target.value })}
-                >
-                  <option value="weekly">Every week</option>
-                  <option value="biweekly">Every two weeks</option>
-                  <option value="monthly">Every month</option>
-                </select>
-              </label>
-              <label className="dw-field">
-                Next payday
-                <input
-                  type="date"
-                  value={job.anchor}
-                  onChange={(e) => setJob({ ...job, anchor: e.target.value })}
-                />
-              </label>
-              <button className="dw-ctl-btn" type="submit">
-                {job.id ? "Save paycheck" : "Add paycheck"}
-              </button>
-              {job.id && (
-                <button
-                  className="dw-ctl-btn"
-                  type="button"
-                  style={{ marginLeft: 8 }}
-                  onClick={() =>
-                    setJob({ id: "", name: "", amount: "", cadence: "biweekly", anchor: "" })
-                  }
-                >
-                  Cancel
-                </button>
-              )}
-              {jobMsg && (
-                <p className="dw-mute" style={{ marginTop: 8 }}>
-                  {jobMsg}
-                </p>
-              )}
-            </form>
           </section>
         </div>
         <div className="dw-col-stack">
@@ -1061,41 +927,32 @@ function Bills() {
       <header className="dw-page-h">
         <div>
           <h1>Bills</h1>
-          <p className="dw-sub">
-            These feed your paycheck plan — the app sets aside enough from each check to cover them.
-          </p>
+          <p className="dw-sub">Everything here comes out of Safe to Spend before it's due.</p>
         </div>
       </header>
-      <SubscriptionReview bills={data.bills || []} transactions={data.transactions || []}
-        today={today} payday={upcoming.find(item=>item.date>today)?.date} onChanged={load} />
-      <div className="dw-ins-2">
-        <section className="dw-card dw-embed dw-bills-tile">
-          <div className="dw-k" style={{ marginBottom: 8 }}>
-            Recurring bills
-          </div>
-          <RecurringBillsCard
-            bills={data.bills || []}
-            transactions={data.transactions || []}
-            incomes={data.income || []}
-            onChanged={load}
-            embedded
-          />
-        </section>
-        <section className="dw-card dw-embed dw-bills-tile">
-          <div className="dw-k" style={{ marginBottom: 8 }}>
-            Income
-          </div>
-          <p className="dw-mute" style={{ margin: "0 0 8px" }}>
-            Add every steady paycheck. Extra pay still waits until you confirm it.
-          </p>
-          <IncomeCard
-            income={data.income || []}
-            upcomingIncome={upcoming}
-            transactions={data.transactions || []}
-            onChanged={load}
-            embedded
-          />
-        </section>
+      {unpricedBillCosts(data.bills).length > 0 && (
+        <p className="dw-mute" role="status">Bills marked “+ tax” use the base price, so tax isn't held back yet.</p>
+      )}
+      <div className="dw-2col">
+        <div className="dw-col-stack">
+          <ThisPaycheckBills />
+          <section className="dw-card dw-embed dw-bills-tile">
+            <div className="dw-k" style={{ marginBottom: 8 }}>All bills</div>
+            <RecurringBillsCard
+              bills={data.bills || []}
+              transactions={data.transactions || []}
+              incomes={data.income || []}
+              onChanged={load}
+              embedded
+            />
+          </section>
+        </div>
+        <div className="dw-col-stack">
+          <UpcomingBills />
+          <AutoMatched />
+          <SubscriptionReview bills={data.bills || []} transactions={data.transactions || []}
+            today={today} payday={upcoming.find((item) => item.date > today)?.date} onChanged={load} />
+        </div>
       </div>
     </div>
   );
@@ -1891,102 +1748,179 @@ function Insights() {
   );
 }
 
+// The one screen that matters day to day: the number, what is due, what needs you.
 function Home() {
   const {
-    pay,
-    data,
-    safeShown,
-    pullTotal,
-    spreadOn,
-    windowSpend,
-    product,
-    session,
-    load,
-    refreshError,
-    setPage,
-    markPaid,
-    patchState,
-    planRows,
-    state,
-    currentDue,
-    dueRows,
-    laterRows,
-    logPartial,
-    setSheet,
-    extra,
-    extraOn,
-    extraAmt,
+    pay, data, safeShown, windowSpend, product, load, refreshError, setPage, setReviewMode,
+    markPaid, patchState, planRows, state, queue,
   } = useContext(DwContext);
+  const [showAll, setShowAll] = useState(false);
+  const [paying, setPaying] = useState("");
+  const [showMissed, setShowMissed] = useState(false);
+  const [needErr, setNeedErr] = useState("");
+  const matches = useMemo(() => paymentSuggestions(data, pay.today), [data, pay.today]);
+  const apple = useMemo(() => unmatchedAppleCharges(data.transactions || []), [data]);
+  const missed = useMemo(
+    () => missedCharges(data, pay.today).filter((m) => !state.missedSeen?.[m.key]),
+    [data, pay.today, state.missedSeen],
+  );
+  const due = [
+    ...(pay.info.windowItems || []).map((b) => ({ ...b, bill: true })),
+    ...planRows.filter((row) => !state.planOff?.[row.id]).flatMap((row) =>
+      (row.duePayments || []).map((p) => ({ ...p, id: row.id })),
+    ),
+  ].sort((a, b) => String(a.due).localeCompare(String(b.due)));
+  const dueTotal = due.reduce((sum, b) => sum + Number(b.amount || 0), 0);
+  const shown = showAll ? due : due.slice(0, 6);
+  const next = pay.nextIncome;
+  const rowKey = (b) => `${b.id}:${b.due}:${b.extraDue || ""}:${!!b.outstandingBalance}`;
+
+  async function pay1(b) {
+    setPaying(rowKey(b));
+    try {
+      await markPaid(b);
+    } finally {
+      setPaying("");
+    }
+  }
+  const seen = (key) => patchState({ missedSeen: { ...(state.missedSeen || {}), [key]: true } });
+  async function markCanceled(m) {
+    // Ends the bill the day before the charge that never came.
+    const last = isoDate(new Date(new Date(`${m.due}T12:00:00`).getTime() - 86400000));
+    const source = (data.bills || []).find((b) => b.id === m.billId);
+    setNeedErr("");
+    try {
+      await updateBill(m.billId, { end_date: last }, billSnapshot(source));
+      await load();
+    } catch (err) {
+      setNeedErr(err.message || "Could not save. Try again.");
+    }
+  }
+  async function markMissedPaid(m) {
+    const ok = await markPaid({ id: m.billId, due: m.due, amount: m.amount });
+    if (ok !== false) seen(m.key);
+  }
+
+  return (
+    <div className="dw-page dw-home">
+      <section className="dw-card dw-plan-card">
+        <h1 className="dw-k">Safe to Spend</h1>
+        <div className="dw-plan-nums">
+          <span className="dw-big-n">{moneyFull(safeShown)}</span>
+        </div>
+        <p className="dw-mute dw-home-until">
+          {next ? (
+            <>
+              Until {shortDate(next.date)} · {pay.daysLeft === 1 ? "1 day" : `${pay.daysLeft} days`} left
+              {safeShown > 0 && ` · about ${moneyFull(safeShown / pay.daysLeft)} a day`}
+            </>
+          ) : (
+            <button className="dw-link" onClick={() => setPage("income")}>Add your next payday</button>
+          )}
+        </p>
+        <details>
+          <summary className="dw-link">How this is calculated</summary>
+          <SpendBreakdown />
+          {next && <p className="dw-mute">Spent {moneyFull(windowSpend)} so far this paycheck.</p>}
+        </details>
+        {product.missingAvailable?.length > 0 && (
+          <p className="dw-mute" role="status">
+            Not counted, no balance from the bank: {product.missingAvailable.join(", ")}.
+          </p>
+        )}
+        {refreshError && (
+          <p className="dw-mute" role="alert">Refresh failed. Showing saved data. {refreshError}</p>
+        )}
+        <BankFreshness />
+      </section>
+
+      <section className="dw-card">
+        <div className="dw-row-head">
+          <div className="dw-k">{next ? `Due before ${shortDate(next.date)}` : "Due soon"}</div>
+          {due.length > 0 && <b className="dw-spread">{moneyFull(dueTotal)}</b>}
+        </div>
+        {!due.length && <p className="dw-mute">Nothing due before payday.</p>}
+        {shown.map((b) => (
+          <div className="dw-stat-row" key={rowKey(b)}>
+            <span className="dw-due-name">
+              {b.name}
+              <small className={b.outstandingBalance || b.due < pay.today ? "dw-due-sub late" : "dw-due-sub"}>
+                {b.outstandingBalance ? "Past due balance" : `${b.due < pay.today ? "Late since" : "Due"} ${shortDate(b.due)}`}
+                {b.partialPaid > 0 && ` · ${moneyFull(b.partialPaid)} paid`}
+              </small>
+            </span>
+            <span className="dw-due-side">
+              <b>{moneyFull(b.amount)}</b>
+              {b.bill ? (
+                <button type="button" className="dw-link" disabled={!!paying} aria-label={`Mark ${b.name} paid`} onClick={() => pay1(b)}>
+                  {paying === rowKey(b) ? "Saving…" : "Mark paid"}
+                </button>
+              ) : (
+                <button type="button" className="dw-link" onClick={() => setPage("goals")}>Open</button>
+              )}
+            </span>
+          </div>
+        ))}
+        {due.length > 6 && (
+          <button type="button" className="dw-link" onClick={() => setShowAll((v) => !v)}>
+            {showAll ? "Show fewer" : `Show all ${due.length}`}
+          </button>
+        )}
+      </section>
+
+      {(missed.length > 0 || queue.length > 0) && (
+        <section className="dw-card">
+          <div className="dw-k">Needs you</div>
+          {(showMissed ? missed : missed.slice(0, 2)).map((m) => (
+            <div className="dw-need" key={m.key}>
+              <p>
+                <b>{m.name}</b> was expected {shortDate(m.due)} for {moneyFull(m.amount)} and hasn't come through.
+              </p>
+              <div className="dw-bill-actions">
+                <button type="button" className="dw-link" onClick={() => markMissedPaid(m)}>I paid it</button>
+                <button type="button" className="dw-link" onClick={() => markCanceled(m)}>I canceled it</button>
+                <button type="button" className="dw-link" onClick={() => seen(m.key)}>Still owed</button>
+              </div>
+            </div>
+          ))}
+          {missed.length > 2 && (
+            <button type="button" className="dw-link" onClick={() => setShowMissed((v) => !v)}>
+              {showMissed ? "Show fewer" : `Show ${missed.length - 2} more`}
+            </button>
+          )}
+          {needErr && <p className="dw-mute" role="alert">{needErr}</p>}
+          {queue.length > 0 && (
+            <div className="dw-stat-row">
+              <span>{queue.length} purchase{queue.length === 1 ? "" : "s"} to sort</span>
+              <button type="button" className="dw-link" onClick={() => { setReviewMode("spend"); setPage("review"); }}>Review</button>
+            </div>
+          )}
+        </section>
+      )}
+      {matches.length > 0 && (
+        <details className="dw-home-more">
+          <summary className="dw-link">{matches.length} bank payment{matches.length === 1 ? "" : "s"} to match</summary>
+          <PaymentMatches onSaved={load} suggestions={matches} />
+        </details>
+      )}
+      {apple.length > 0 && (
+        <details className="dw-home-more">
+          <summary className="dw-link">{apple.length} Apple charge{apple.length === 1 ? "" : "s"} to match</summary>
+          <AppleBillMatcher data={data} onSaved={load} />
+        </details>
+      )}
+    </div>
+  );
+}
+
+function GoalsPage() {
+  const { data, load, patchState, planRows, state, refreshError } = useContext(DwContext);
   const [editor, setEditor] = useState(null);
   const [extraPayment, setExtraPayment] = useState(null);
   const [planMsg, setPlanMsg] = useState("");
   const [planBusy, setPlanBusy] = useState(false);
   const extraInFlight = useRef(false);
   const extraRequest = useRef(null);
-  const [partialId, setPartialId] = useState(null);
-  const [partialAmt, setPartialAmt] = useState("");
-  const dueNow = pay.info.windowItems || [];
-  const matches = useMemo(() => paymentSuggestions(data,pay.today), [data,pay.today]);
-  const priorities = [
-    ...dueNow.map(b=>({...b,action:'Bills',target:'home-bills'})),
-    ...planRows.filter(row=>!state.planOff?.[row.id]).flatMap(row=>(row.duePayments || []).map(payment=>({
-      ...payment,id:row.id,action:'Debt payments',target:'home-debts',
-    }))),
-  ].sort((a,b)=>String(a.due).localeCompare(String(b.due)));
-  const payday = pay.nextIncome?.date;
-  const shares = (pay.info.laterItems || []).filter((b) => b.due && payday && b.due > payday);
-  const upcomingBills = unpaidBills(data.bills || [], data.transactions || [], isoDate(), 90)
-    .filter((b) => (payday ? b.date > payday : b.date > isoDate()))
-    .map((b) => ({ ...b, id: b.billId, due: b.originalDate || b.date }));
-  const next = pay.nextIncome;
-  const segs = [
-    { label: "Safe to spend", amount: Math.max(0, safeShown), color: "#22c55e" },
-    {
-      label: "Bills due before payday",
-      amount: Math.max(0, Number(pay.info.billsBeforePay || 0)),
-      color: "#eab308",
-    },
-    { label: "Goals & debts on", amount: Math.max(0, pullTotal), color: "#a78bfa" },
-    {
-      label: "Buffer & saved goals",
-      amount: Math.max(0, pay.info.floor + pay.info.earmarked + pay.info.tripFunds),
-      color: "#64748b",
-    },
-    { label: "Saving for later bills", amount: Math.max(0, Number(pay.info.billSaving || 0)), color: "#14b8a6" },
-    { label: "Everyday budgets left", amount: Math.max(0, pay.info.everyday), color: "#f97316" },
-    {
-      label: "Later bill shares",
-      amount: spreadOn ? Math.max(0, pay.info.laterShare) : 0,
-      color: "#d97706",
-    },
-    { label: "Held aside", amount: Math.max(0, Number(pay.info.setAside || 0)), color: "#3b82f6" },
-  ].filter((s) => s.amount > 0.005);
-  const segTotal = segs.reduce((t, s) => t + s.amount, 0) || 1;
-  const paycheckTotal = segTotal + windowSpend;
-
-  const spentMonth = product.recentSpend || 0;
-  const unsorted = Math.max(0, spentMonth - (product.classifiedTotal || 0));
-  const purposeRows = [
-    ...["needs", "wants", "savings"].map((p) => ({
-      id: p,
-      ...PURPOSE_META[p],
-      total: product.byPurpose?.[p] || 0,
-    })),
-    { id: "unsorted", label: "Not assigned to a bucket", color: "#6b7280", total: unsorted },
-  ];
-  let ringAt = 0;
-  const ringStops = [];
-  for (const r of purposeRows) {
-    if (!(r.total > 0) || !(spentMonth > 0)) continue;
-    const start = ringAt;
-    ringAt += (r.total / spentMonth) * 100;
-    ringStops.push(`${r.color} ${start}% ${ringAt}%`);
-  }
-  const ring = ringStops.length
-    ? `conic-gradient(${ringStops.join(",")})`
-    : "conic-gradient(#3f3f46 0 100%)";
-
-  const firstName = session?.user?.email ? session.user.email.split("@")[0] : "there";
 
   function openPlan(kind, id) {
     setExtraPayment(null);
@@ -2136,117 +2070,12 @@ function Home() {
     <div className="dw-page">
       <header className="dw-page-h">
         <div>
-          <h1>Welcome back, {firstName}</h1>
-          <p className="dw-sub">Here's what's happening with your money.</p>
-          <BankFreshness />
-          {unpricedBillCosts(data.bills).length>0 && <p className="dw-mute" role="status">Bills marked “+ tax” use the confirmed base price. Additional tax is not yet included in the reserve.</p>}
-          {product.missingAvailable?.length > 0 && (
-            <p className="dw-mute" role="status">
-              Available balance missing: {product.missingAvailable.join(", ")}. Excluded from this
-              calculation.
-            </p>
-          )}
-          {refreshError && (
-            <p className="dw-mute" role="alert">
-              Refresh failed. Showing saved data. {refreshError}
-            </p>
-          )}
+          <h1>Goals &amp; debts</h1>
+          <p className="dw-sub">What each paycheck puts toward them.</p>
         </div>
       </header>
-
       <div className="dw-2col">
         <div className="dw-col-stack">
-          <section className="dw-card">
-            <div className="dw-k">{pay.nextIncome ? 'Before payday' : 'Payments to review'}</div>
-            {pay.nextIncome && <p className="dw-mute">Through {shortDate(pay.nextIncome.date)}</p>}
-            {!priorities.length && !matches.length && <p className="dw-mute">No payments to review in this window.</p>}
-            {priorities.map(item=>(
-              <div className="dw-stat-row" key={`${item.target}:${item.id}:${item.due}:${!!item.outstandingBalance}`}>
-                <span className="dw-due-name">{item.name}
-                  <small className={item.outstandingBalance || item.due<pay.today ? 'dw-due-sub late' : 'dw-due-sub'}>
-                    {item.outstandingBalance ? 'Overdue balance' : `${item.due<pay.today ? 'Overdue' : 'Due'} ${shortDate(item.due)}`} · <button type="button" className="dw-link" onClick={()=>document.getElementById(item.target)?.scrollIntoView({block:"nearest"})}>{item.action}</button>
-                  </small>
-                </span>
-                <b>{moneyFull(item.amount)}</b>
-              </div>
-            ))}
-            {matches.length>0 && <div className="dw-stat-row">
-              <span>{matches[0].txn.merchant} · {moneyFull(Number(matches[0].txn.amount))} · {shortDate(matches[0].txn.txn_date)}</span>
-              <button type="button" className="dw-link" onClick={()=>document.getElementById("home-payment-matches")?.scrollIntoView({block:"nearest"})}>Review bank payments ({matches.length})</button>
-            </div>}
-          </section>
-          <section className="dw-card dw-plan-card">
-            <div className="dw-row-head">
-              <div className="dw-k">This paycheck's spending plan</div>
-              {next && pay.daysLeft != null && (
-                <span className="dw-mute" style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>
-                  {pay.daysLeft === 1 ? "1 day" : `${pay.daysLeft} days`} left
-                </span>
-              )}
-            </div>
-            <div className="dw-plan-nums">
-              <span className="dw-big-n">{moneyFull(safeShown)}</span>
-              <span className="dw-vs">from the accounts you include</span>
-            </div>
-            <details>
-              <summary className="dw-link">How this is calculated</summary>
-              <SpendBreakdown />
-            </details>
-            <div className="dw-stackbar">
-              {segs.map((s) => (
-                <div
-                  key={s.label}
-                  title={`${s.label}: ${moneyFull(s.amount)}`}
-                  style={{ width: `${(s.amount / segTotal) * 100}%`, background: s.color }}
-                />
-              ))}
-            </div>
-            <div className="dw-legend">
-              {segs.map((s) => (
-                <div key={s.label} className="dw-legend-row">
-                  <span className="dw-dot" style={{ background: s.color }} />
-                  {s.label}
-                  <b>{moneyFull(s.amount)}</b>
-                </div>
-              ))}
-            </div>
-            {pay.perDay != null && next && (
-              <p className="dw-mute" style={{ margin: "14px 0 0" }}>
-                About {moneyFull(Math.max(0, safeShown) / pay.daysLeft)} a day until{" "}
-                {shortDate(next.date)} · spent {moneyFull(windowSpend)} so far
-              </p>
-            )}
-          </section>
-
-
-          <section className="dw-card">
-            <div className="dw-row-head">
-              <div className="dw-k">Spending this month</div>
-              <button className="dw-link dw-spread" onClick={() => setPage("insights")}>
-                Insights →
-              </button>
-            </div>
-            <div className="dw-spend-circle">
-              <div className="dw-donut" style={{ background: ring }}>
-                <div className="dw-donut-hole">
-                  <b>{moneyFull(spentMonth)}</b>
-                  <span>spent</span>
-                </div>
-              </div>
-              <div className="dw-legend">
-                {purposeRows.map((r) => (
-                  <div key={r.id} className="dw-legend-row">
-                    <span className="dw-dot" style={{ background: r.color }} />
-                    {r.label}
-                    <b>{moneyFull(r.total)}</b>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          <div id="home-payment-matches"><PaymentMatches onSaved={load} suggestions={matches} /></div>
-
           <section className="dw-card" id="home-debts">
             <div className="dw-row-head">
               <div className="dw-k">Goals and debts</div>
@@ -2507,166 +2336,37 @@ function Home() {
             )}
           </section>
 
-          <AppleBillMatcher data={data} onSaved={load} />
-
-          <section className="dw-card" id="home-bills">
-            <div className="dw-plan-sec">
-              <span>Bills</span>
-              <button
-                type="button"
-                className={`dw-switch${spreadOn ? " on" : ""}`}
-                aria-pressed={spreadOn}
-                aria-label="Spread later bills across paychecks"
-                onClick={() => patchState({ spreadBills: !spreadOn })}
-              />
-            </div>
-            <p className="dw-mute" style={{ margin: "0 0 8px" }}>
-              {spreadOn
-                ? "On. Later bills take a slice from this check. Due-before-payday bills are held in full."
-                : "Off. Only bills due before payday are held, in full."}
-            </p>
-            <div className="dw-bill-grid">
-              {[
-                ...dueRows.map((b) => ({ ...b, full: true })),
-                ...(spreadOn ? laterRows.map((b) => ({ ...b, full: false })) : []),
-              ]
-                .sort((a, b) =>
-                  String(a.due || "9999-99-99").localeCompare(String(b.due || "9999-99-99")),
-                )
-                .map((b) => {
-                  const paid = Number(b.partialPaid || 0);
-                  const hold = b.full ? Number(b.amount || 0) : Number(b.share || 0);
-                  const late = b.due && b.due < isoDate() && hold > 0.009;
-                  return (
-                    <div
-                      key={`${b.full ? "due" : "later"}-${b.id}-${b.due}`}
-                      className="dw-bill-cell"
-                    >
-                      <div className="dw-bill-top">
-                        <b>{b.name}</b>
-                        <span className="dw-amt">{moneyFull(hold)}</span>
-                      </div>
-                      <em>
-                        {b.outstandingBalance ? `Outstanding · ${b.estimated ? 'calculated' : 'confirmed'} as of ${b.balanceAsOf}` : b.full
-                          ? `Due ${b.due ? shortDate(b.due) : "soon"}${paid > 0 ? "" : " · full amount"}`
-                          : `${moneyFull(hold)} of ${moneyFull(b.fullAmount || b.amount)}${b.due ? ` · due ${shortDate(b.due)}` : ""}`}
-                        {paid > 0 ? ` · ${moneyFull(paid)} paid` : ""}
-                        {late ? " · late" : ""}
-                      </em>
-                      <div className="dw-bill-actions">
-                        <button className="dw-link" onClick={() => markPaid(b)}>
-                          Mark paid
-                        </button>
-                        <button
-                          className="dw-link"
-                          type="button"
-                          onClick={() => {
-                            setPartialId(`${b.id}:${b.due}`);
-                            setPartialAmt("");
-                          }}
-                        >
-                          Partial
-                        </button>
-                      </div>
-                      {partialId === `${b.id}:${b.due}` && (
-                        <form
-                          onSubmit={async (e) => {
-                            e.preventDefault();
-                            const ok = await logPartial(b, partialAmt);
-                            if (ok === false) return;
-                            setPartialId(null);
-                            setPartialAmt("");
-                          }}
-                          style={{
-                            display: "flex",
-                            gap: 8,
-                            alignItems: "center",
-                            padding: "0 0 8px",
-                          }}
-                        >
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0.01"
-                            value={partialAmt}
-                            placeholder="Amount"
-                            onChange={(e) => setPartialAmt(e.target.value)}
-                            style={{ width: 110 }}
-                          />
-                          <button className="dw-ctl-btn" type="submit">
-                            Save
-                          </button>
-                        </form>
-                      )}
-                    </div>
-                  );
-                })}
-            </div>
-          </section>
         </div>
-
         <div className="dw-col-stack">
-          <section className="dw-card">
-            <div className="dw-row-head">
-              <div className="dw-k">Upcoming bills</div>
-              <button className="dw-link dw-spread" onClick={() => setPage("bills")}>
-                View all →
-              </button>
-            </div>
-            <p className="dw-mute" style={{ margin: "6px 0 0" }}>
-              Due after this paycheck
-            </p>
-            {upcomingBills.length === 0 ? (
-              <p className="dw-mute" style={{ marginTop: 8 }}>
-                Nothing due after this paycheck.
-              </p>
-            ) : (
-              <div className="dw-tx-list" style={{ marginTop: 6 }}>
-                {upcomingBills.slice(0, 5).map((b) => (
-                  <div
-                    key={`${b.id}-${b.due || ""}`}
-                    className="dw-tx"
-                    style={{ cursor: "default" }}
-                  >
-                    <span className="grow">
-                      <b>{b.name}</b>
-                      <em>Due {shortDate(b.due)}</em>
-                    </span>
-                    <span className="dw-amt">{moneyFull(b.amount)}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+          <PurchaseCheck />
+          <PlanningPanel data={data} state={state} onChanged={load} refreshError={refreshError} />
+        </div>
+      </div>
+    </div>
+  );
+}
 
-          <section className="dw-card">
-            <div className="dw-row-head">
-              <div className="dw-k">Recent transactions</div>
-              <button className="dw-link dw-spread" onClick={() => setPage("activity")}>
-                View all →
-              </button>
-            </div>
-            <div className="dw-tx-list" style={{ marginTop: 6 }}>
-              {product.monthTx.slice(0, 5).map((t) => {
-                const amt = Number(t.amount || 0);
-                const expense = Number(t.amount || 0) > 0;
-                return (
-                  <button key={t.id} className="dw-tx" onClick={() => setSheet(t)}>
-                    <span className="dw-mark">{(t.merchant || "?")[0]}</span>
-                    <span className="grow">
-                      <b>{t.merchant || "—"}</b>
-                      <em>{t.txn_date?.slice(5)}</em>
-                    </span>
-                    <span className={`dw-amt${expense ? "" : " pos"}`}>
-                      {expense ? "−" : "+"}
-                      {moneyFull(Math.abs(amt))}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
+function IncomePage() {
+  const { data, load, upcoming, pay, setPage, patchState, extra, extraOn, extraAmt } = useContext(DwContext);
+  return (
+    <div className="dw-page">
+      <header className="dw-page-h">
+        <div>
+          <h1>Income</h1>
+          <p className="dw-sub">Your paychecks set when Safe to Spend starts over.</p>
+        </div>
+      </header>
+      <div className="dw-ins-2">
+        <section className="dw-card dw-embed dw-bills-tile">
+          <IncomeCard
+            income={data.income || []}
+            upcomingIncome={upcoming}
+            transactions={data.transactions || []}
+            onChanged={load}
+            embedded
+          />
+        </section>
+        <div className="dw-col-stack">
           <section className="dw-card">
             <div className="dw-k" style={{ marginBottom: 6 }}>
               Upcoming paydays
@@ -2674,7 +2374,7 @@ function Home() {
             {pay.paydays.length === 0 ? (
               <p className="dw-mute">
                 No paydays on the calendar.{" "}
-                <button className="dw-link" onClick={() => setPage("bills")}>
+                <button className="dw-link" onClick={() => setPage("income")}>
                   Add your income
                 </button>
               </p>
@@ -2724,39 +2424,176 @@ function Home() {
             </section>
           )}
 
-          <section className="dw-card">
-            <div className="dw-k" style={{ marginBottom: 6 }}>
-              Balances
-            </div>
-            <div className="dw-tx-list">
-              <div className="dw-tx" style={{ cursor: "default" }}>
-                <span className="grow">
-                  <b>Checking</b>
-                  <em>available cash</em>
-                </span>
-                <span className="dw-amt">{moneyFull(product.checkingTotal || 0)}</span>
-              </div>
-              <div className="dw-tx" style={{ cursor: "default" }}>
-                <span className="grow">
-                  <b>Savings</b>
-                  <em>reserved</em>
-                </span>
-                <span className="dw-amt">{moneyFull(product.savingsTotal || 0)}</span>
-              </div>
-              <div className="dw-tx" style={{ cursor: "default" }}>
-                <span className="grow">
-                  <b>Net cash</b>
-                  <em>across accounts</em>
-                </span>
-                <span className="dw-amt">{moneyFull(product.netCash || 0)}</span>
-              </div>
-            </div>
-          </section>
-          <PurchaseCheck />
-          <PlanningPanel data={data} state={state} onChanged={load} refreshError={refreshError}/>
         </div>
       </div>
     </div>
+  );
+}
+
+// Bills held from this paycheck, with Mark paid and Partial.
+function ThisPaycheckBills() {
+  const { spreadOn, patchState, dueRows, laterRows, markPaid, logPartial } = useContext(DwContext);
+  const [partialId, setPartialId] = useState(null);
+  const [partialAmt, setPartialAmt] = useState("");
+  return (
+          <section className="dw-card" id="home-bills">
+            <div className="dw-plan-sec">
+              <span>This paycheck</span>
+              <button
+                type="button"
+                className={`dw-switch${spreadOn ? " on" : ""}`}
+                aria-pressed={spreadOn}
+                aria-label="Spread later bills across paychecks"
+                onClick={() => patchState({ spreadBills: !spreadOn })}
+              />
+            </div>
+            <p className="dw-mute" style={{ margin: "0 0 8px" }}>
+              {spreadOn
+                ? "On. Later bills take a slice from this check. Due-before-payday bills are held in full."
+                : "Off. Only bills due before payday are held, in full."}
+            </p>
+            <div className="dw-bill-grid">
+              {[
+                ...dueRows.map((b) => ({ ...b, full: true })),
+                ...(spreadOn ? laterRows.map((b) => ({ ...b, full: false })) : []),
+              ]
+                .sort((a, b) =>
+                  String(a.due || "9999-99-99").localeCompare(String(b.due || "9999-99-99")),
+                )
+                .map((b) => {
+                  const paid = Number(b.partialPaid || 0);
+                  const hold = b.full ? Number(b.amount || 0) : Number(b.share || 0);
+                  const late = b.due && b.due < isoDate() && hold > 0.009;
+                  return (
+                    <div
+                      key={`${b.full ? "due" : "later"}-${b.id}-${b.due}-${b.extraDue || ""}-${!!b.outstandingBalance}`}
+                      className="dw-bill-cell"
+                    >
+                      <div className="dw-bill-top">
+                        <b>{b.name}</b>
+                        <span className="dw-amt">{moneyFull(hold)}</span>
+                      </div>
+                      <em>
+                        {b.outstandingBalance ? `Outstanding · ${b.estimated ? 'calculated' : 'confirmed'} as of ${b.balanceAsOf}` : b.full
+                          ? `Due ${b.due ? shortDate(b.due) : "soon"}${paid > 0 ? "" : " · full amount"}`
+                          : `${moneyFull(hold)} of ${moneyFull(b.fullAmount || b.amount)}${b.due ? ` · due ${shortDate(b.due)}` : ""}`}
+                        {paid > 0 ? ` · ${moneyFull(paid)} paid` : ""}
+                        {late ? " · late" : ""}
+                      </em>
+                      <div className="dw-bill-actions">
+                        <button className="dw-link" onClick={() => markPaid(b)}>
+                          Mark paid
+                        </button>
+                        <button
+                          className="dw-link"
+                          type="button"
+                          onClick={() => {
+                            setPartialId(`${b.id}:${b.due}:${b.extraDue || ""}`);
+                            setPartialAmt("");
+                          }}
+                        >
+                          Partial
+                        </button>
+                      </div>
+                      {partialId === `${b.id}:${b.due}:${b.extraDue || ""}` && (
+                        <form
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            const ok = await logPartial(b, partialAmt);
+                            if (ok === false) return;
+                            setPartialId(null);
+                            setPartialAmt("");
+                          }}
+                          style={{
+                            display: "flex",
+                            gap: 8,
+                            alignItems: "center",
+                            padding: "0 0 8px",
+                          }}
+                        >
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            value={partialAmt}
+                            placeholder="Amount"
+                            onChange={(e) => setPartialAmt(e.target.value)}
+                            style={{ width: 110 }}
+                          />
+                          <button className="dw-ctl-btn" type="submit">
+                            Save
+                          </button>
+                        </form>
+                      )}
+                    </div>
+                  );
+                })}
+            </div>
+          </section>
+  );
+}
+
+function UpcomingBills() {
+  const { data, pay } = useContext(DwContext);
+  const payday = pay.nextIncome?.date;
+  const upcomingBills = unpaidBills(data.bills || [], data.transactions || [], isoDate(), 90)
+    .filter((b) => (payday ? b.date > payday : b.date > isoDate()))
+    .map((b) => ({ ...b, id: b.billId, due: b.originalDate || b.date }));
+  return (
+          <section className="dw-card">
+            <div className="dw-row-head">
+              <div className="dw-k">Upcoming bills</div>
+            </div>
+            <p className="dw-mute" style={{ margin: "6px 0 0" }}>
+              Due after this paycheck
+            </p>
+            {upcomingBills.length === 0 ? (
+              <p className="dw-mute" style={{ marginTop: 8 }}>
+                Nothing due after this paycheck.
+              </p>
+            ) : (
+              <div className="dw-tx-list" style={{ marginTop: 6 }}>
+                {upcomingBills.slice(0, 5).map((b) => (
+                  <div
+                    key={`${b.id}-${b.due || ""}-${b.extraDue || ""}`}
+                    className="dw-tx"
+                    style={{ cursor: "default" }}
+                  >
+                    <span className="grow">
+                      <b>{b.name}</b>
+                      <em>Due {shortDate(b.due)}</em>
+                    </span>
+                    <span className="dw-amt">{moneyFull(b.amount)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+  );
+}
+
+// What the app matched by itself, so a wrong one is easy to find and undo.
+function AutoMatched() {
+  const { product, data, setSheet } = useContext(DwContext);
+  const rows = product.txns.filter((t) => t.payment_match?.kind === "auto")
+    .sort((a, b) => String(b.txn_date).localeCompare(String(a.txn_date))).slice(0, 8);
+  if (!rows.length) return null;
+  return (
+    <section className="dw-card">
+      <div className="dw-k">Matched for you</div>
+      <p className="dw-mute">Bank payments the app recorded on a bill. Tap one to undo it.</p>
+      <div className="dw-tx-list">
+        {rows.map((t) => (
+          <button key={t.id} className="dw-tx" onClick={() => setSheet(t)}>
+            <span className="grow">
+              <b>{(data.bills || []).find((b) => b.id === t.payment_match.id)?.name || t.merchant}</b>
+              <em>{shortDate(t.txn_date)}</em>
+            </span>
+            <span className="dw-amt">{moneyFull(Number(t.amount))}</span>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -2794,7 +2631,7 @@ function PurchaseCheck() {
         {result && (
           <>
             <div className="dw-stat-row">
-              <span>Safe to spend after purchase</span>
+              <span>Safe to Spend after purchase</span>
               <b>{moneyFull(result.remaining)}</b>
             </div>
             <p className="dw-mute">
@@ -2851,7 +2688,7 @@ function Sidebar() {
         </div>
       </div>
       <div className="dw-sts">
-        <div className="dw-k">Safe to spend</div>
+        <div className="dw-k">Safe to Spend</div>
         <div className="dw-sts-amt">
           <span className="dw-dol">{neg ? "−$" : "$"}</span>
           <span className="dw-dol-n">{Math.floor(abs).toLocaleString()}</span>
@@ -2875,7 +2712,7 @@ function Sidebar() {
         {nav.map((n) => (
           <button
             key={n.id}
-            className={`dw-nav-item ${page === n.id ? "on" : ""}`}
+            className={`dw-nav-item ${n.pages.some(([id]) => id === page) ? "on" : ""}`}
             onClick={() => setPage(n.id)}
           >
             <Icon d={n.icon} />
@@ -2914,7 +2751,7 @@ function Sidebar() {
         {product.missingAvailable?.length > 0 && (
           <p className="dw-mute" style={{ margin: "8px 12px 0" }}>
             Available balance missing for {product.missingAvailable.join(", ")}. That account is not
-            in Safe to spend.
+            in Safe to Spend.
           </p>
         )}
       </div>
@@ -2927,14 +2764,13 @@ function SpendBreakdown() {
   return (
     <div className="dw-pop">
       <p>
-        Available cash from the accounts you include, less bills, goal and debt commitments, your
-        buffer, saved goal money, set-asides, and remaining category budgets. Received income is
-        already in your bank cash and is never added twice.
+        Your cash in checking and savings, minus what is already spoken for before payday.
       </p>
       {[
         ["Available cash", pay.start],
         ["Bills due before payday", -pay.info.billsBeforePay],
         ["Later bill shares", spreadOn ? -pay.info.laterShare : 0],
+        ["Saving for later bills", -Number(pay.info.billSaving || 0)],
         ["Goal contributions", -pay.info.goalReserve],
         ["Debt commitments", -pay.debtReserve],
         ["Buffer", -pay.info.floor],
@@ -2942,14 +2778,13 @@ function SpendBreakdown() {
         ["Set aside", -pay.info.setAside],
         ["Everyday budgets left", -pay.info.everyday],
         ["Other reserved funds", -pay.info.tripFunds],
-        ["Safe to spend", safeShown],
-      ].map(([label, amount]) => (
+        ["Safe to Spend", safeShown],
+      ].filter(([label, amount], i) => i === 0 || label === "Safe to Spend" || Math.abs(amount) > 0.004).map(([label, amount]) => (
         <div className="dw-stat-row" key={label}>
           <span>{label}</span>
           <b>{moneyFull(amount)}</b>
         </div>
       ))}
-      <BankFreshness />
       <details>
         <summary>Individual bills and reserves</summary>
         {[...pay.info.windowItems.map(b=>({id:`due-${b.id}-${b.due}`,name:b.name,detail:b.due,amount:b.amount})), ...(spreadOn ? pay.info.laterItems.map(b=>({id:`later-${b.id}-${b.due}`,name:b.name,detail:b.due,amount:b.share})) : [])].map(line=>(
@@ -3011,7 +2846,8 @@ function TxSheet({ t, onClose }) {
         </div>
         <p className="dw-mute">{t.txn_date}</p>
         {t.pending && <span className="dw-chip">PENDING</span>}
-        {match && <p className="dw-mute">Matched to {target?.name || 'a saved payment'} · {match.kind === 'balance' ? 'Outstanding balance' : match.due}</p>}
+        {match && <p className="dw-mute">Matched to {target?.name || 'a saved payment'} · {match.kind === 'balance' ? 'Past due balance' : match.kind === 'auto' ? 'recorded automatically' : match.due}</p>}
+        {t.autoSorted && <p className="dw-mute">Sorted automatically. Change it below and the app will follow your choice next time.</p>}
         {oneOff && <p className="dw-mute">Marked as a one-off purchase</p>}
         {(match || oneOff) && <button type="button" className="dw-ctl-btn" onClick={undo} disabled={undoBusy || reviewBusy}>
           {match ? 'Undo payment match' : 'Undo one-off decision'}
@@ -3065,15 +2901,30 @@ function TxSheet({ t, onClose }) {
   );
 }
 
+// Pulls in whatever the bank has already sent to Plaid. Free, any time.
 function BankFreshness() {
-  const {data,load,syncing}=useContext(DwContext);
-  const freshness=balanceFreshness(data);
-  if (!freshness) return null;
-  return <p className="dw-mute" role="status">
-    {freshness.stale ? 'Saved bank balances may be out of date. ' : 'Bank balances checked '}
-    {freshness.checkedAt ? new Date(freshness.checkedAt).toLocaleString() : 'No saved balance check.'}
-    {' '}<button className="dw-link" disabled={syncing} onClick={()=>load({bank:true,force:true})}>{syncing ? 'Refreshing balances…' : 'Refresh bank balances'}</button>
-  </p>;
+  const { data, load, syncing } = useContext(DwContext);
+  const [result, setResult] = useState("");
+  const [busy, setBusy] = useState(false);
+  const freshness = balanceFreshness(data);
+  async function check() {
+    setBusy(true);
+    setResult("");
+    const known = new Set((data.transactions || []).map((t) => t.id));
+    const fresh = await load({ bank: true, force: true });
+    const added = (fresh?.transactions || []).filter((t) => !known.has(t.id)).length;
+    setResult(!fresh ? "Could not check. Try again in a minute." : fresh.bankRefreshError || (added ? `${added} new transaction${added === 1 ? "" : "s"}.` : "Nothing new from your bank yet."));
+    setBusy(false);
+  }
+  const checked = freshness?.checkedAt ? new Date(freshness.checkedAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  return (
+    <div className="dw-fresh">
+      <button type="button" className="dw-ctl-btn" disabled={busy} onClick={check}>
+        {busy || syncing ? "Checking…" : "Check for new transactions"}
+      </button>
+      <p className="dw-mute" role="status">{result || (checked ? `Bank last checked ${checked}` : "")}</p>
+    </div>
+  );
 }
 
 // Phone widget (Scriptable): copy a key that can only read Safe to Spend and

@@ -940,9 +940,16 @@ export async function confirmPaymentMatch(payload) {
   return data
 }
 
+export async function applyAutoPayment(payload) {
+  if (!useLive) return demoBackend.applyAutoPayment(payload)
+  const { data, error } = await supabase.rpc('apply_auto_payment', payload)
+  if (error) throw error
+  return data
+}
+
 export async function undoPaymentMatch(transaction) {
   if (!useLive) return demoBackend.undoPaymentMatch(transaction)
-  const { error } = await supabase.rpc('undo_payment_match', {
+  const { error } = await supabase.rpc(transaction.payment_match?.kind === 'auto' ? 'undo_auto_payment' : 'undo_payment_match', {
     p_transaction_id:transaction.id, p_expected_match:transaction.payment_match,
   })
   if (error) throw error

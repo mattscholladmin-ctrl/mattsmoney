@@ -3,6 +3,7 @@
 // Spending insights are monthly; safe to spend always uses the cash/paycheck plan.
 
 import { countsAsSpendable, accountSummaries } from './budget.js'
+import { bucketFor, buildSorter } from './auto-sort.js'
 import { computePaycheckPlan } from './paycheck-plan.js'
 
 export const PLAN_DEFAULT = { needs: 50, wants: 30, savings: 20 }
@@ -105,7 +106,7 @@ export function mapCategory(raw) {
   if (/groc|safeway|walmart|king sooper|whole food/.test(s)) return 'Groceries'
   if (/dining|restaurant|cafe|coffee|bar|olive|hinge|food/.test(s)) return 'Dining Out'
   if (/util|electric|starlink|verizon|internet|phone|bill/.test(s)) return 'Utilities & Bills'
-  if (/shop|amazon|target|apple/.test(s)) return 'Shopping'
+  if (/shop|amazon|target|apple|merchandise/.test(s)) return 'Shopping'
   if (/health|doctor|pharm|dental/.test(s)) return 'Health'
   if (/netflix|prime|youtube|spotify|entertain|game/.test(s)) return 'Entertainment'
   if (/pet/.test(s)) return 'Pets'
@@ -162,11 +163,16 @@ export function spendAmount(t) {
 }
 
 export function decorateTxns(transactions, state) {
+  const sort = buildSorter(transactions || [])
   return (transactions || []).map((t) => {
     const meta = txnMeta(state, t)
-    const category = mapCategory(meta.category)
+    const guess = sort(t)
+    const category = mapCategory(guess.category || meta.category)
     const pending = !!(t.pending || t.status === 'pending')
-    return { ...t, ...meta, category, pending }
+    // Only sort what nobody has decided on; "purpose:unreviewed" is a decision.
+    const undecided = !/purpose:/i.test(String(t.note || ''))
+    const purpose = undecided && Number(t.amount) > 0 ? guess.purpose || (guess.category ? null : bucketFor(category)) : null
+    return { ...t, ...meta, category, pending, ...(purpose ? { purpose, autoSorted: true } : {}) }
   })
 }
 

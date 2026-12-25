@@ -243,7 +243,7 @@ function Budgets({ data, state, onChanged }) {
         </label>
         {preview && (
           <p className="dw-mute" role="status">
-            If saved, safe to spend changes from {moneyFull(plan.safeToSpend)} to{" "}
+            If saved, Safe to Spend changes from {moneyFull(plan.safeToSpend)} to{" "}
             {moneyFull(preview.safeToSpend)}.
           </p>
         )}

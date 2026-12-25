@@ -21,6 +21,7 @@ export function subscriptionReview(bills, transactions, month, today, payday) {
     const charges = posted.flatMap(t => {
       const match = t.payment_match
       const split = parseAppleSplit(t.note)
+      if (match?.kind==='auto') return match.id===bill.id ? [{...t,amount:Number(match.amount),confirmed:true,partial:!match.parts?.some((/** @type {any} */ p)=>p.kind==='cycle' && p.complete)}] : []
       if (match) return match.kind==='bill' && match.id===bill.id ? [{...t,amount:Number(match.amount),confirmed:true,partial:!match.complete}] : []
       if (split) return split.parts.filter(p=>p.id===bill.id).map(p=>({...t,amount:p.amount,confirmed:true}))
       const linkedBill = t.bill_id || String(t.note || '').match(/(?:^|\s)paid:([^@\s]+)/)?.[1]
